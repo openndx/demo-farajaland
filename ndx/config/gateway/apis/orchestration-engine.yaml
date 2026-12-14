@@ -1,0 +1,45 @@
+# The exchange API: consumer apps send their GraphQL queries here.
+#
+# The gateway accepts only POST /public/graphql with a token that ThunderID
+# issued for the Orchestration Engine's audience (OE_AUDIENCE in ndx/.env) and
+# that carries the getdata scope. A GET would put query variables, such as a
+# NIC, into URLs and access logs, so it isn't routed. The token is forwarded in
+# Authorization, and the Orchestration Engine validates it again.
+#
+# Rate limit: GATEWAY_RATE_LIMIT_GRAPHQL requests a minute for each consumer
+# app, keyed on the token's client_id claim. The gateway can't see a caller's
+# own address (see SETUP.md), so limits key on what the token proves.
+apiVersion: gateway.api-platform.wso2.com/v1
+kind: RestApi
+metadata:
+  name: orchestration-engine
+spec:
+  displayName: Orchestration Engine
+  version: v1
+  context: /public
+  upstream:
+    main:
+      url: http://orchestration-engine:4000/public
+  policies:
+    - name: jwt-auth
+      version: v1
+      params:
+        issuers: [thunderid]
+        audiences: ['{{ env "OE_AUDIENCE" }}']
+        scopes:
+          anyOf: [getdata]
+        forwardedTokenHeader: Authorization
+    - name: advanced-ratelimit
+      version: v1
+      params:
+        quotas:
+          - name: per-client
+            limits:
+              - limit: '{{ env "GATEWAY_RATE_LIMIT_GRAPHQL" }}'
+                duration: 1m
+            keyExtraction:
+              - type: authproperty
+                key: client_id
+  operations:
+    - method: POST
+      path: /graphql

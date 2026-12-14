@@ -41,7 +41,7 @@ OpenNDX Farajaland implements a **federated data exchange architecture** that en
                              │ (with citizen context)
                              ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│                      API Gateway (APISIX)                       │
+│                 API Gateway (WSO2 API Platform)                 │
 │              Authentication, Rate Limiting, Routing             │
 │                         Port: 9081                              │
 └────────────────────────────┬────────────────────────────────────┘
@@ -114,26 +114,24 @@ Client → GraphQL Query (retry) → API Gateway → Data Response
 ### 2. Gateway Layer
 **Purpose**: Entry point for all client requests
 
-**Component**: Apache APISIX API Gateway
+**Component**: WSO2 API Platform gateway: `gateway-controller`, which loads the
+routes from `ndx/config/gateway/apis/`, and the `api-gateway` runtime (Envoy and
+a policy engine). See [SETUP.md](SETUP.md#api-gateway).
 
 **Responsibilities**:
-- **Request Routing**: Route requests to appropriate upstream services
-- **Authentication**: Validate OAuth2/JWT tokens
-- **Rate Limiting**: Prevent abuse and ensure fair usage
-- **Load Balancing**: Distribute traffic across service instances
-- **TLS Termination**: Handle HTTPS encryption
-- **Logging & Monitoring**: Track all API calls
+- **Request Routing**: Only the listed operations reach the Orchestration Engine,
+  ThunderID's token endpoint and the Consent Engine
+- **Authentication**: Validate JWT access tokens against FUDI's keys (signature,
+  issuer, audience, expiry and, for the exchange API, the `getdata` scope)
+- **Rate Limiting**: Per consumer app, per citizen, and overall on the token endpoint
+- **CORS**: The Consent Portal's origin only
+- **TLS Termination**: Optional HTTPS listener
+- **Logging**: One JSON access log line per request, without tokens
 
 **Ports**:
-- `9081`: HTTP/HTTPS traffic (client-facing)
-- `9180`: Admin API (internal management)
-
-**Security Features**:
-- OAuth2/OIDC integration with FUDI
-- API key validation
-- IP whitelisting/blacklisting
-- Request/response transformation
-- CORS handling
+- `9081`: HTTP traffic (client-facing)
+- `9443`: HTTPS traffic (client-facing), when enabled
+- `9180`: Management API (read-only, this machine only)
 
 ---
 
@@ -234,14 +232,13 @@ Request Context → Policy Engine → Evaluate Rules → Decision (PERMIT/DENY)
 
 The NDX is the core infrastructure layer providing orchestration, consent management, and policy enforcement.
 
-| Component                 | Technology    | Port      | Purpose                                              | Status     |
-|---------------------------|---------------|-----------|------------------------------------------------------|------------|
-| **Orchestration Engine**  | Go            | 4000      | GraphQL federation, query planning, data aggregation | Production |
-| **Consent Engine**        | Go            | 8081      | Citizen consent management, verification             | Production |
-| **Policy Decision Point** | Go            | 8082      | Access control policy evaluation (RBAC/ABAC)         | Production |
-| **API Gateway**           | Apache APISIX | 9081/9180 | Request routing, rate limiting, authentication       | Production |
-| **Database**              | PostgreSQL    | 5432      | Persistent storage for consent, policies, audit logs | Production |
-| **Service Registry**      | etcd          | 2379      | Service discovery, configuration management          | Production |
+| Component                 | Technology        | Port      | Purpose                                              | Status     |
+|---------------------------|-------------------|-----------|------------------------------------------------------|------------|
+| **Orchestration Engine**  | Go                | 4000      | GraphQL federation, query planning, data aggregation | Production |
+| **Consent Engine**        | Go                | 8081      | Citizen consent management, verification             | Production |
+| **Policy Decision Point** | Go                | 8082      | Access control policy evaluation (RBAC/ABAC)         | Production |
+| **API Gateway**           | WSO2 API Platform | 9081/9180 | Request routing, rate limiting, authentication       | Production |
+| **Database**              | PostgreSQL        | 5432      | Persistent storage for consent, policies, audit logs | Production |
 
 ### Supporting Infrastructure
 
@@ -588,7 +585,7 @@ type PersonInfo {
 **Comprehensive Configuration**:
 - `ndx/config/openndx/{pdp,ce,oe}.yaml` for backend settings
 - Environment variables for secrets
-- YAML configuration for APISIX
+- Route files (YAML) and a TOML configuration for the API gateway
 
 ---
 
@@ -607,8 +604,7 @@ type PersonInfo {
 **Scalability**:
 - Horizontal scaling for all stateless services
 - PostgreSQL replication for database
-- etcd clustering for service discovery
-- Load balancing via APISIX
+- Load balancing via the API gateway
 
 **Monitoring & Observability** *(planned)*:
 - Prometheus metrics collection
@@ -860,14 +856,13 @@ Layer 4: Data Source (authentication, authorization)
 **Setup**: `./init.sh` script
 - Starts Docker Compose with all services
 - Configures FUDI/ThunderID
-- Registers API Gateway routes
+- Waits for the API gateway, which loads its routes from files
 - Starts member services
 
 **Components**:
 - All services run on localhost
 - PostgreSQL for persistence
-- etcd for service discovery
-- APISIX for API gateway
+- WSO2 API Platform gateway
 
 ---
 
@@ -879,7 +874,7 @@ Layer 4: Data Source (authentication, authorization)
 ```
 Ingress Controller (NGINX/Traefik)
     ↓
-APISIX API Gateway (Deployment + Service)
+API Gateway: controller and runtime (WSO2's Helm chart)
     ↓
 Orchestration Engine (Deployment + Service)
     ├─ Consent Engine (Deployment + Service)
@@ -888,7 +883,6 @@ Orchestration Engine (Deployment + Service)
 
 Supporting:
 - PostgreSQL (StatefulSet + PVC)
-- etcd (StatefulSet + PVC)
 - ThunderID (StatefulSet + PVC)
 ```
 
@@ -940,14 +934,13 @@ Data stores (persistent volumes)
 ### Horizontal Scaling
 
 **Stateless Services** (can be scaled infinitely):
-- API Gateway (APISIX)
+- API Gateway runtime (rate-limit counters shared in Redis)
 - Orchestration Engine
 - Consent Engine
 - Policy Decision Point
 
 **Stateful Services** (require coordination):
 - PostgreSQL (primary + read replicas)
-- etcd (cluster mode)
 
 ### Performance Optimizations
 

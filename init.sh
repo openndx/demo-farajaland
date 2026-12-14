@@ -37,7 +37,6 @@ setting IDP_ISSUER "http://localhost:${IDP_PORT}"
 setting DB_USER exchange
 setting CONSENT_PORTAL_URL http://localhost:5173
 setting ADMIN_CLI_SECRET 1234
-setting GATEWAY_CLIENT_SECRET 1234
 setting PASSPORT_CLIENT_SECRET 1234
 setting MOCK_USER_PASSWORD 'Abc12#45'
 setting PASSPORT_APP_PORT 3000
@@ -169,12 +168,6 @@ echo ""
 export IDP_PORT
 THUNDERID_URL=localhost:${IDP_PORT}
 
-# The OIDC issuer, IDP_ISSUER in ndx/.env (http://localhost:8090). The browser
-# reaches it directly; consent-engine and OE validate the token `iss` against
-# the same value, and APISIX must too. JWKS is fetched server-side over Docker
-# DNS (thunderid:8090).
-ISSUER_URL="$IDP_ISSUER"
-
 # Start NDX infrastructure services
 print_info "Starting NDX infrastructure services (docker compose)..."
 cd "$NDX_DIR"
@@ -195,7 +188,6 @@ fi
 print_success "NDX infrastructure services started"
 echo ""
 print_info "Running services:"
-print_info "  - etcd (ports 2379, 2380)"
 print_info "  - API Gateway (ports ${GATEWAY_PORT}, ${GATEWAY_ADMIN_PORT})"
 print_info "  - Policy Decision Point (port 8082)"
 print_info "  - Consent Engine (port 8081)"
@@ -250,20 +242,14 @@ for i in $(seq 1 30); do
     sleep 2
 done
 
-# The API Gateway client, the Consent Portal client, CORS, the OE resource
-# server and the Citizen user type are infrastructure - provisioned
-# declaratively at startup by thunderid-setup's in-process bootstrap
-# (config/thunderid/bootstrap/02..07-*.yaml, see compose.yml). Nothing left
-# for this script to POST
-# for those; the client ids/secrets below just have to agree with those files
-# (see ndx/.env).
-GATEWAY_CLIENT_ID="ndx-api-gateway"
-CLIENT_ID="$GATEWAY_CLIENT_ID"
-
+# The Consent Portal client, CORS, the OE resource server and the Citizen user
+# type are infrastructure - provisioned declaratively at startup by
+# thunderid-setup's in-process bootstrap (config/thunderid/bootstrap/*.yaml,
+# see compose.yml). Nothing left for this script to POST for those; the client
+# id below just has to agree with those files (see ndx/.env).
 PORTAL_CLIENT_ID="CONSENT_PORTAL_APP"
 
 print_success "ThunderID infra apps, CORS, and the OE resource server were already provisioned by thunderid-setup"
-print_info "API Gateway Client ID: $CLIENT_ID"
 print_info "Consent Portal Client ID: $PORTAL_CLIENT_ID"
 echo ""
 
@@ -351,172 +337,22 @@ thunderid_import_resource "Demo citizen user (suresh)" \
     "{{ .MOCK_USER_PASSWORD }}" "$MOCK_USER_PASSWORD"
 print_info "Demo citizen username: suresh"
 echo ""
-# Extract ThunderID's RS256 signing public key so APISIX can verify token
-# signatures locally (public_key mode). We validate locally rather than via JWKS
-# because the issuer is http://localhost:8090: the JWKS URL advertised in the
-# discovery document would be http://localhost:8090/oauth2/jwks, which the APISIX
-# container cannot reach (there, localhost means APISIX itself). Local verification
-# needs no network call to the IdP, so the issuer host is only ever compared as a
-# string (claim_validator.issuer.valid_issuers), never dereferenced.
-print_info "Extracting ThunderID signing public key for APISIX token validation..."
-THUNDERID_CID=$(docker compose ps -q thunderid)
-if [ -z "$THUNDERID_CID" ]; then
-    print_error "Could not find the thunderid container to extract its signing key"
-    exit 1
-fi
-if ! command -v openssl >/dev/null 2>&1; then
-    print_error "'openssl' is not installed on the host; it is required to extract the signing public key"
-    exit 1
-fi
-SIGNING_CERT_FILE="$(mktemp)"
-if ! docker cp "${THUNDERID_CID}:/opt/thunderid/config/certs/signing.cert" "$SIGNING_CERT_FILE" >/dev/null 2>&1; then
-    print_error "Failed to copy the signing certificate from the thunderid container"
-    rm -f "$SIGNING_CERT_FILE"
-    exit 1
-fi
-IDP_PUBLIC_KEY=$(openssl x509 -in "$SIGNING_CERT_FILE" -pubkey -noout 2>/dev/null)
-rm -f "$SIGNING_CERT_FILE"
-if [ -z "$IDP_PUBLIC_KEY" ]; then
-    print_error "Failed to extract the ThunderID signing public key from the certificate"
-    exit 1
-fi
-print_success "Extracted ThunderID signing public key"
-echo ""
-
-# Register Orchestration Engine Routes
-print_info "Exposing OE Endpoints Publicly with OpenID Connect Authentication"
-OE_ROUTE_CODE=$(jq -n \
-  --arg pk "$IDP_PUBLIC_KEY" \
-  --arg client_id "$CLIENT_ID" \
-  --arg client_secret "$GATEWAY_CLIENT_SECRET" \
-  --arg discovery "http://thunderid:${IDP_PORT}/.well-known/openid-configuration" \
-  --arg issuer "$ISSUER_URL" \
-  '{
-    uri: "/public/*",
-    methods: ["GET", "POST"],
-    upstream: { type: "roundrobin", nodes: { "orchestration-engine:4000": 1 } },
-    plugins: {
-      "openid-connect": {
-        client_id: $client_id,
-        client_secret: $client_secret,
-        discovery: $discovery,
-        bearer_only: true,
-        public_key: $pk,
-        token_signing_alg_values_expected: "RS256",
-        claim_validator: { issuer: { valid_issuers: [$issuer] } },
-        set_userinfo_header: true
-      }
-    },
-    id: "oe-endpoint"
-  }' | curl -s -o /dev/null -w "%{http_code}" \
-    --location --request PUT "http://localhost:${GATEWAY_ADMIN_PORT}/apisix/admin/routes" \
-    --header "Content-Type: application/json" \
-    --header "X-API-KEY: demo-apisix-admin-key" \
-    --data @-)
-
-if [ "$OE_ROUTE_CODE" != "200" ] && [ "$OE_ROUTE_CODE" != "201" ]; then
-    print_error "Failed to register OE public routes (HTTP $OE_ROUTE_CODE)"
-    exit 1
-fi
-
-# Consumer apps reach the identity provider's token endpoint through the
-# exchange's public entry point, as they would in production. ThunderID's own
-# port stays on this machine (see ndx/compose.yml).
-print_info "Exposing the ThunderID token endpoint through the API gateway"
-TOKEN_ROUTE_CODE=$(jq -n \
-  --arg node "thunderid:${IDP_PORT}" \
-  '{
-    uri: "/oauth2/token",
-    methods: ["POST"],
-    upstream: { type: "roundrobin", nodes: { ($node): 1 } },
-    id: "idp-token-endpoint"
-  }' | curl -s -o /dev/null -w "%{http_code}" \
-    --location --request PUT "http://localhost:${GATEWAY_ADMIN_PORT}/apisix/admin/routes" \
-    --header "Content-Type: application/json" \
-    --header "X-API-KEY: demo-apisix-admin-key" \
-    --data @-)
-
-if [ "$TOKEN_ROUTE_CODE" != "200" ] && [ "$TOKEN_ROUTE_CODE" != "201" ]; then
-    print_error "Failed to register the token endpoint route (HTTP $TOKEN_ROUTE_CODE)"
-    exit 1
-fi
-
-print_success "Token endpoint route registered"
-echo ""
-
-print_info "Exposing Required Consent Engine Endpoints Publicly with OpenID Connect Authentication"
-
-CE_ROUTE_CODE=$(jq -n \
-  --arg pk "$IDP_PUBLIC_KEY" \
-  --arg client_id "$CLIENT_ID" \
-  --arg client_secret "$GATEWAY_CLIENT_SECRET" \
-  --arg discovery "http://thunderid:${IDP_PORT}/.well-known/openid-configuration" \
-  --arg issuer "$ISSUER_URL" \
-  --arg cors_origin "$CONSENT_PORTAL_URL" \
-  '{
-    uris: ["/api/v1/consents", "/api/v1/consents/*"],
-    methods: ["GET", "PUT", "OPTIONS"],
-    upstream: { type: "roundrobin", nodes: { "consent-engine:8081": 1 } },
-    plugins: {
-      "openid-connect": {
-        client_id: $client_id,
-        client_secret: $client_secret,
-        discovery: $discovery,
-        bearer_only: true,
-        public_key: $pk,
-        token_signing_alg_values_expected: "RS256",
-        claim_validator: { issuer: { valid_issuers: [$issuer] } },
-        set_userinfo_header: true,
-        access_token_in_authorization_header: true
-      },
-      "cors": {
-        allow_origins: $cors_origin,
-        allow_headers: "*",
-        allow_methods: "GET,PUT,OPTIONS"
-      }
-    },
-    id: "consent-endpoint"
-  }' | curl -s -o /dev/null -w "%{http_code}" \
-    --location --request PUT "http://localhost:${GATEWAY_ADMIN_PORT}/apisix/admin/routes" \
-    --header "Content-Type: application/json" \
-    --header "X-API-KEY: demo-apisix-admin-key" \
-    --data @-)
-
-if [ "$CE_ROUTE_CODE" != "200" ] && [ "$CE_ROUTE_CODE" != "201" ]; then
-    print_error "Failed to register consent engine routes (HTTP $CE_ROUTE_CODE)"
-    exit 1
-fi
-
-print_success "Consent engine routes registered successfully"
-echo ""
-
-print_info "Exposing Required Audit Service Endpoints Publicly"
-
-curl --location --request PUT "http://localhost:${GATEWAY_ADMIN_PORT}/apisix/admin/routes" \
---header 'Content-Type: application/json' \
---header 'X-API-KEY: demo-apisix-admin-key' \
---data @- <<EOF
-{
-    "uri": "/api/audit-logs",
-    "methods": [
-        "GET"
-    ],
-    "upstream": {
-        "type": "roundrobin",
-        "nodes": {
-            "audit-service:3001": 1
-        }
-    },
-    "id": "audit-endpoint"
-}
-EOF
-
-if [ $? -ne 0 ]; then
-  print_error "Failed to register audit service routes"
-  exit 1
-fi
-
-print_success "Audit Service public routes registered successfully"
+# The API gateway loads its routes from config/gateway/apis/ when it starts
+# (see SETUP.md, "API gateway"). Wait until it serves them.
+print_info "Checking API gateway readiness..."
+for i in $(seq 1 30); do
+    if curl -fsS -o /dev/null --connect-timeout 5 --max-time 10 \
+        "http://localhost:${GATEWAY_PORT}/_gateway-health/ready" 2>/dev/null; then
+        print_success "API gateway is ready on port ${GATEWAY_PORT}"
+        break
+    fi
+    if [ "$i" -eq 30 ]; then
+        print_error "API gateway is not ready after 30 attempts. Check its logs:"
+        print_error "  docker compose -f $NDX_DIR/compose.yml logs gateway-controller api-gateway"
+        exit 1
+    fi
+    sleep 2
+done
 echo ""
 
 

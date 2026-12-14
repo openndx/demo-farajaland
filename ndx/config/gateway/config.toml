@@ -1,0 +1,104 @@
+# WSO2 API Platform gateway: the exchange's public entry point.
+#
+# Both gateway containers read this file: gateway-controller, which loads the
+# routes in apis/ and configures the router, and api-gateway (the runtime:
+# Envoy and the policy engine), which serves the traffic. Each resolves the
+# {{ env "NAME" "default" }} tokens from its own environment (ndx/compose.yml).
+#
+# Settings left out keep the defaults of the image's gateway/configs/
+# config-template.toml (wso2/api-platform, tag gateway/v2026.09.24). Settings
+# that newer releases add are not read by this image.
+
+[controller.server]
+gateway_id = "farajaland-gateway"
+
+# No control plane is used; never skip TLS verification towards one.
+[controller.controlplane]
+insecure_skip_verify = false
+
+[controller.storage]
+type = "sqlite"
+
+[controller.storage.sqlite]
+path = "./data/gateway.db"
+
+# The management API (port 9090) needs these credentials. In immutable mode it
+# only reads: the routes come from apis/ and changes through the API are refused.
+# Only gateway-controller has GATEWAY_ADMIN_PASSWORD, so the runtime resolves
+# an empty value here.
+[controller.auth.basic]
+enabled = true
+
+[[controller.auth.basic.users]]
+username        = '{{ env "GATEWAY_ADMIN_USERNAME" "" }}'
+password        = '{{ env "GATEWAY_ADMIN_PASSWORD" "" }}'
+password_hashed = false
+roles           = ["admin"]
+
+[controller.logging]
+level = '{{ env "LOG_LEVEL" "info" }}'
+
+[policy_engine.logging]
+level = '{{ env "LOG_LEVEL" "info" }}'
+
+[immutable_gateway]
+enabled = true
+artifacts_dir = "/etc/api-platform-gateway/immutable_gateway/artifacts"
+
+# No usage data leaves the gateway.
+[analytics]
+enabled = false
+
+[router]
+gateway_host = "*"
+listener_port = 8080
+# The HTTPS listener serves listener.crt and listener.key from
+# /app/listener-certs (GATEWAY_TLS_DIR in ndx/.env).
+https_enabled = '{{ env "GATEWAY_HTTPS_ENABLED" "false" }}'
+https_port = 8443
+
+[router.downstream_tls]
+cert_path = "/app/listener-certs/listener.crt"
+key_path = "/app/listener-certs/listener.key"
+minimum_protocol_version = "TLS1_2"
+maximum_protocol_version = "TLS1_3"
+# TLS 1.2 suites with forward secrecy and AEAD only (TLS 1.3 has its own).
+ciphers = "ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256,ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-CHACHA20-POLY1305,ECDHE-RSA-CHACHA20-POLY1305"
+
+# One JSON line per request. The logged fields leave out the Authorization
+# header, so tokens stay out of the log.
+[router.access_logs]
+enabled = true
+format = "json"
+
+[router.upstream.timeouts]
+# Just above the Orchestration Engine's 30 s server timeout (config/openndx/oe.yaml).
+route_timeout_ms = '{{ env "GATEWAY_ROUTE_TIMEOUT_MS" "35000" }}'
+
+[router.http_listener]
+server_header_transformation = "OVERWRITE"
+server_header_value = "gateway"
+# Paths with %2F or %5C are refused, so an encoded slash can't reach a route
+# that a plain path wouldn't.
+path_with_escaped_slashes_action = "REJECT_REQUEST"
+
+# A client that sends its headers or body slowly is cut off instead of holding
+# a connection open.
+[router.http_listener.timeouts]
+request_headers_timeout = "10s"
+request_timeout = "60s"
+
+# Token validation for the jwt-auth policy in apis/: ThunderID's signing keys,
+# fetched from its JWKS endpoint inside the Docker network.
+[[policy_configurations.jwtauth_v1.keymanagers]]
+name = "thunderid"
+issuer = '{{ env "IDP_ISSUER" }}'
+
+[policy_configurations.jwtauth_v1.keymanagers.jwks.remote]
+uri = '{{ env "IDP_JWKS_URL" }}'
+
+# Rate-limit counters, for the advanced-ratelimit policy in apis/. "memory"
+# keeps them in this one runtime; several runtimes need a shared "redis" backend.
+[policy_configurations.ratelimit_v1]
+algorithm = "fixed-window"
+backend = "memory"

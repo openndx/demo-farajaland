@@ -1,0 +1,58 @@
+# The Consent Engine's consent API, which the Consent Portal calls from the
+# citizen's browser.
+#
+# - CORS: only the Consent Portal's origin (CONSENT_PORTAL_URL in ndx/.env) may
+#   call it, with GET and PUT and the Authorization and Content-Type headers.
+#   The cors policy answers the browser's preflight (OPTIONS) before jwt-auth
+#   runs, because a preflight carries no token.
+# - Token: issued by ThunderID for the Consent Portal (IDP_AUDIENCE in
+#   ndx/.env). It is forwarded in Authorization, and the Consent Engine
+#   validates it again.
+# - Rate limit: GATEWAY_RATE_LIMIT_CONSENTS requests a minute for each citizen,
+#   keyed on the token's subject claim (IDP_SUBJECT_CLAIM in ndx/.env).
+apiVersion: gateway.api-platform.wso2.com/v1
+kind: RestApi
+metadata:
+  name: consent-engine
+spec:
+  displayName: Consent Engine
+  version: v1
+  context: /api/v1
+  upstream:
+    main:
+      url: http://consent-engine:8081/api/v1
+  policies:
+    - name: cors
+      version: v1
+      params:
+        allowedOrigins: ['{{ env "CONSENT_PORTAL_URL" }}']
+        allowedMethods: [GET, PUT, OPTIONS]
+        allowedHeaders: [Authorization, Content-Type]
+    - name: jwt-auth
+      version: v1
+      params:
+        issuers: [thunderid]
+        audiences: ['{{ env "IDP_AUDIENCE" }}']
+        forwardedTokenHeader: Authorization
+    - name: advanced-ratelimit
+      version: v1
+      params:
+        quotas:
+          - name: per-citizen
+            limits:
+              - limit: '{{ env "GATEWAY_RATE_LIMIT_CONSENTS" }}'
+                duration: 1m
+            keyExtraction:
+              - type: authproperty
+                key: '{{ env "IDP_SUBJECT_CLAIM" }}'
+  operations:
+    - method: GET
+      path: /consents
+    - method: GET
+      path: /consents/{consentId}
+    - method: PUT
+      path: /consents/{consentId}
+    - method: OPTIONS
+      path: /consents
+    - method: OPTIONS
+      path: /consents/{consentId}

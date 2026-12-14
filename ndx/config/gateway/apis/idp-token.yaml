@@ -1,0 +1,34 @@
+# ThunderID's token endpoint, which consumer apps call for their access tokens
+# (client credentials, token exchange). ThunderID's other endpoints aren't
+# routed: the sign-in pages and the console stay on ThunderID's own port.
+#
+# Rate limit: GATEWAY_RATE_LIMIT_TOKEN requests a minute in total, shared by
+# all callers, to protect ThunderID from floods. The callers have no token
+# yet, and the gateway can't see a caller's own address (see SETUP.md), so
+# there is nothing trustworthy to key a per-caller limit on.
+apiVersion: gateway.api-platform.wso2.com/v1
+kind: RestApi
+metadata:
+  name: idp-token
+spec:
+  displayName: Identity provider token endpoint
+  version: v1
+  context: /oauth2
+  upstream:
+    main:
+      url: 'http://thunderid:{{ env "IDP_PORT" }}/oauth2'
+  policies:
+    - name: advanced-ratelimit
+      version: v1
+      params:
+        quotas:
+          - name: all-callers
+            limits:
+              - limit: '{{ env "GATEWAY_RATE_LIMIT_TOKEN" }}'
+                duration: 1m
+            keyExtraction:
+              - type: constant
+                key: all
+  operations:
+    - method: POST
+      path: /token

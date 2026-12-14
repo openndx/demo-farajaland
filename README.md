@@ -292,7 +292,7 @@ Policy Decision Point (PDP) enforces:
 ### Resources
 
 - [GraphQL Best Practices](https://graphql.org/learn/best-practices/)
-- [APISIX Documentation](https://apisix.apache.org/docs/)
+- [WSO2 API Platform](https://github.com/wso2/api-platform), the API gateway
 
 ## Contributing
 

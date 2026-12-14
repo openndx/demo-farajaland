@@ -1,9 +1,10 @@
 name: CI
 
 # Checks every pull request and every push to main: the scripts, the Compose
-# configuration, the mock data, the Identity Registry Adapter's and the Vehicle
-# Registry's tests, and the five member images and the migrate image, which are
-# built (not pushed) from their Dockerfiles.
+# configuration, the mock data, the API gateway's configuration and routes, the
+# Identity Registry Adapter's and the Vehicle Registry's tests, and the five
+# member images and the migrate image, which are built (not pushed) from their
+# Dockerfiles.
 on:
   pull_request:
   push:
@@ -39,6 +40,54 @@ jobs:
           git ls-files '*mock_data.json' | while read -r f; do
             python3 -m json.tool "$f" > /dev/null && echo "ok: $f"
           done
+
+  api-gateway:
+    name: API gateway configuration and routes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ndx
+    steps:
+      - uses: actions/checkout@v4
+
+      # The gateway version in use lets a route file read any of
+      # gateway-controller's environment variables, the management API's
+      # password included. So every template in a route file must be
+      # {{ env "NAME" }} with NAME from this list.
+      - name: Route files read only their settings
+        run: |
+          allowed='IDP_PORT|OE_AUDIENCE|IDP_AUDIENCE|IDP_SUBJECT_CLAIM|CONSENT_PORTAL_URL|GATEWAY_RATE_LIMIT_[A-Z]+'
+          templates=$(grep -noE '\{\{[^}]*\}\}' config/gateway/apis/*.yaml || true)
+          printf '%s\n' "$templates"
+          bad=$(printf '%s\n' "$templates" | grep -vE ":\{\{ env \"($allowed)\" \}\}\$" | grep . || true)
+          if [ -n "$bad" ]; then
+            printf '%s\n' "$bad" | sed 's/^/::error::Template not allowed in a route file: /'
+            exit 1
+          fi
+
+      # Starts the gateway as ndx/compose.yml defines it, with the committed
+      # configuration and routes but no backends. Both containers must turn
+      # healthy: the runtime only does once the controller has loaded every
+      # route and configured it.
+      - name: The gateway loads the routes
+        run: |
+          docker compose up -d --wait --wait-timeout 180 api-gateway
+          routes=$(curl -fsS -u "admin:$(sed -n 's/^GATEWAY_ADMIN_PASSWORD=//p' .env)" \
+            http://127.0.0.1:9180/api/management/v1/rest-apis | jq -r '.apis[].metadata.name' | sort)
+          files=$(sed -n 's/^  name: //p' config/gateway/apis/*.yaml | sort)
+          echo "loaded: $routes"
+          if [ "$routes" != "$files" ]; then
+            echo "::error::Loaded routes ($routes) differ from the route files ($files)"
+            exit 1
+          fi
+          if docker compose logs gateway-controller | grep 'level=ERROR'; then
+            echo "::error::gateway-controller logged errors"
+            exit 1
+          fi
+
+      - name: Gateway logs
+        if: failure()
+        run: docker compose logs gateway-keys gateway-controller api-gateway
 
   identity-registry-adapter:
     name: Identity Registry Adapter tests

@@ -1,0 +1,4 @@
+# The listener certificate and key for the gateway's HTTPS option
+# (listener.crt and listener.key; see SETUP.md). Never commit them.
+*
+!.gitignore

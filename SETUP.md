@@ -50,8 +50,11 @@ The following are only required if you want to run and modify the data source se
 - **Ports**: Ensure the following host ports are available (see
   [Production Mapping](#production-mapping) for why each is open):
   - **Exchange**
-    - `9081` - API Gateway (APISIX), the public entry point (`GATEWAY_PORT` in `ndx/.env`)
-    - `9180` - APISIX admin API, on `127.0.0.1` only (`GATEWAY_ADMIN_PORT` in `ndx/.env`)
+    - `9081` - API gateway, the public entry point (`GATEWAY_PORT` in `ndx/.env`)
+    - `9443` - API gateway's HTTPS listener, used when `GATEWAY_HTTPS_ENABLED` is
+      true (`GATEWAY_HTTPS_PORT` in `ndx/.env`)
+    - `9180` - API gateway's management API, on `127.0.0.1` only (`GATEWAY_ADMIN_PORT` in `ndx/.env`)
+    - `3001` - Audit logs API, on `127.0.0.1` only (`AUDIT_SERVICE_PORT` in `ndx/.env`)
     - `8090` - FUDI (ThunderID), on `127.0.0.1` only
     - `5173` - Consent Portal (Frontend), on `127.0.0.1` only
   - **Member Services**, each set in `ndx/.env` (see [Member Images](#member-images))
@@ -82,7 +85,7 @@ ThunderID runs over HTTP with `server.http_only: true` in
 and container-side JWKS fetches all use HTTP; no certificate exception is needed.
 
 After switching an existing stack from HTTPS, restart it through `init.sh` so
-the containers and APISIX routes pick up the HTTP URLs. Use a fresh browser
+the containers pick up the HTTP URLs. Use a fresh browser
 session to discard login state for the previous issuer. Changing only the
 protocol does not require deleting database volumes.
 
@@ -102,9 +105,9 @@ The `init.sh` script automates the entire setup process:
 
 **Settings:** `init.sh`, `members/run-member-services.sh` and Docker Compose
 all read `ndx/.env`, so a credential changed there (for example
-`ADMIN_CLI_SECRET`, `GATEWAY_CLIENT_SECRET`, `PASSPORT_CLIENT_SECRET` or
-`MOCK_USER_PASSWORD`) reaches ThunderID, the OpenNDX services and the scripts
-alike, and so does a member service's port (the `*_PORT` settings). A variable
+`ADMIN_CLI_SECRET`, `PASSPORT_CLIENT_SECRET` or `MOCK_USER_PASSWORD`) reaches
+ThunderID, the OpenNDX services and the scripts alike, and so does a member
+service's port (the `*_PORT` settings). A variable
 set in your shell overrides `ndx/.env` for one run. Secrets
 may contain characters such as `/`, `&` and `#`; quote a value that contains
 ` #`, which otherwise starts a comment. Avoid `$` (Docker Compose expands it)
@@ -144,16 +147,16 @@ CLEAN_START=false ./init.sh
 
 1. ✅ Checks if Docker is running
 2. ✅ Starts NDX infrastructure services via Docker Compose:
-   - etcd (service registry)
-   - APISIX API Gateway
+   - API gateway (WSO2 API Platform), with its routes from
+     `ndx/config/gateway/apis/` (see [API Gateway](#api-gateway))
    - PostgreSQL, with one database per service, set up by the one-shot
      `migrate` service (see [Database Migrations](#database-migrations))
    - Orchestration Engine
    - Consent Engine
    - Policy Decision Point
-   - ThunderID (with the API Gateway/Consent Portal M2M+SPA clients and CORS
-     all provisioned automatically as part of its own startup - see
-     `ndx/config/thunderid/bootstrap/`)
+   - ThunderID (with the Consent Portal's SPA client, CORS and the
+     Orchestration Engine's resource server provisioned automatically as part
+     of its own startup - see `ndx/config/thunderid/bootstrap/`)
 3. ✅ Waits for services to be healthy
 4. ✅ Registers the Passport Application (a data-consumer app) and a demo
    citizen user - unlike the infra apps above, these happen as explicit
@@ -162,7 +165,7 @@ CLEAN_START=false ./init.sh
    to happen after the exchange is already up, not as part of its own boot
    sequence (see `ndx/config/thunderid/data-consumers/` and
    `ndx/config/thunderid/demo-citizens/`)
-5. ✅ Extracts ThunderID's signing key and registers API routes in APISIX
+5. ✅ Waits until the API gateway serves its routes
 6. ✅ Starts member data source services:
    - Civil Registry API (Python/FastAPI)
    - Identity Registry Adapter (Ballerina)
@@ -175,36 +178,13 @@ CLEAN_START=false ./init.sh
 
 ### 5. Verify the Setup
 
-Once the script completes, you should see:
+The script prints the passport app's credentials and the demo citizen, starts
+the member services, and ends with:
 
 ```
 ==========================================
 All services started successfully!
 ==========================================
-
-============================================
-  M2M Application Credentials
-============================================
-
-Application Name: Passport Application
-
-Client ID:
-<your-client-id>
-
-Client Secret:
-<your-client-secret>
-
-⚠ Important:
-  • Save these credentials securely
-  • The client secret cannot be retrieved later
-  • Use these credentials to call the publicly exposed endpoints
-
-Token Endpoint:
-http://localhost:9081/oauth2/token
-
-Public API Gateway:
-http://localhost:9081/public/*
-============================================
 
 ==========================================
 Next Step: Test Passport Application
@@ -221,13 +201,14 @@ This will allow you to provide consent for the application.
 ==========================================
 
 Press Ctrl+C to stop all services
-
 All services are running. Monitoring...
 ```
 
 **Important Notes:**
 
-1. **Save M2M Credentials**: The displayed `Client ID` and `Client Secret` are needed to access the public endpoints. The client secret cannot be retrieved later.
+1. **Passport app credentials**: the passport app's client ID is `passport-app`
+   and its secret is `PASSPORT_CLIENT_SECRET` from `ndx/.env`. A consumer app
+   exchanges them for a token at the gateway's `http://localhost:9081/oauth2/token`.
 
 2. **Automatically Created User**: The script automatically creates a mock user for testing:
    - **Username**: `suresh`, the citizen whose NIC is `FL-4829105736` (a NIC is
@@ -238,10 +219,11 @@ All services are running. Monitoring...
    - **Passport Application**: `http://localhost:3000` - Main application for testing consent flows
    - **Consent Portal**: `http://localhost:5173` - Standalone consent management interface
    - **API Gateway**: `http://localhost:9081/public/graphql` - Public GraphQL endpoint
-   - **Audit Logs API**: `http://localhost:9081/api/audit-logs` - Query audit logs.
-     The audit service requires its API key, `ARGUS_API_KEY` from `ndx/.env`, in
-     an `X-API-Key` header:
-     `curl -H 'X-API-Key: test-audit-token' http://localhost:9081/api/audit-logs`
+     (POST, with a token; see [API Gateway](#api-gateway))
+   - **Audit Logs API**: `http://localhost:3001/api/audit-logs` - Query audit logs,
+     from this machine only. The audit service requires its API key,
+     `ARGUS_API_KEY` from `ndx/.env`, in an `X-API-Key` header:
+     `curl -H 'X-API-Key: test-audit-token' http://localhost:3001/api/audit-logs`
 
 4. **Keep Running**: The script will continue running and monitoring services. Press `Ctrl+C` when you want to stop all services.
 
@@ -309,8 +291,8 @@ and payment screens are demo UI flows, not additional OpenNDX service checks.
 
 This request uses the same fields as **Load My Details**, so switching between
 browser and API tests does not change the consent's requested field set. The
-passport backend obtains the OAuth token and calls APISIX, OE, PDP, CE and the
-providers for you.
+passport backend obtains the OAuth token and calls the API gateway, OE, PDP, CE
+and the providers for you.
 
 ```bash
 NDX_TEST_REQUEST='{
@@ -433,9 +415,10 @@ TOKEN=$(curl -sS -u "ADMIN_CLI:${ADMIN_CLI_SECRET:-1234}" \
   --data-urlencode "resource=https://localhost:8090/mcp" \
   http://localhost:8090/oauth2/token | jq -r .access_token)
 
-# Use $TOKEN as a Bearer token against http://localhost:8090/applications
-# (POST) to create an M2M application for the API Gateway and an SPA
-# application for the Consent Portal. Note down the client IDs and secrets.
+# Use $TOKEN as a Bearer token against ThunderID's /import API to register the
+# passport app (config/thunderid/data-consumers/passport-application.yaml) and
+# the demo citizen (config/thunderid/demo-citizens/mock-user.yaml), as init.sh
+# does. The Consent Portal's client is already there from the bootstrap.
 ```
 
 Or simply run `./init.sh`, which performs all of this automatically.
@@ -444,62 +427,14 @@ The System resource's `https://localhost:8090/mcp` identifier has been fixed
 since ThunderID 1.0.1, including in HTTP mode. It is an OAuth audience string; the
 management token and application API requests still connect over HTTP.
 
-### Step 3: Register API Gateway Routes
+### Step 3: Check the API Gateway
 
-Register the APISIX routes. APISIX verifies each token's RS256 signature locally
-against ThunderID's signing public key, so first extract that key from the
-ThunderID container:
-
-```bash
-# Extract ThunderID's signing public key (PEM)
-docker cp "$([ -d ndx ] && cd ndx; docker compose ps -q thunderid):/opt/thunderid/config/certs/signing.cert" /tmp/signing.cert
-PUBLIC_KEY=$(openssl x509 -in /tmp/signing.cert -pubkey -noout)
-
-# Register the OE route (jq inlines the PEM with correct JSON escaping)
-jq -n --arg pk "$PUBLIC_KEY" '{
-    uri: "/public/*",
-    methods: ["GET", "POST"],
-    upstream: { type: "roundrobin", nodes: { "orchestration-engine:4000": 1 } },
-    plugins: {
-      "openid-connect": {
-        client_id: "ndx-api-gateway",
-        client_secret: "1234",
-        discovery: "http://thunderid:8090/.well-known/openid-configuration",
-        bearer_only: true,
-        public_key: $pk,
-        token_signing_alg_values_expected: "RS256",
-        claim_validator: { issuer: { valid_issuers: ["http://localhost:8090"] } },
-        set_userinfo_header: true
-      }
-    },
-    id: "oe-endpoint"
-  }' | curl --location --request PUT http://localhost:9180/apisix/admin/routes \
-    --header "Content-Type: application/json" \
-    --header "X-API-KEY: demo-apisix-admin-key" \
-    --data @-
-```
-
-Register the token endpoint route, through which consumer apps get their tokens:
+The gateway loads its routes from `config/gateway/apis/` when it starts, so
+there is nothing to register. Check that it serves them:
 
 ```bash
-jq -n '{
-    uri: "/oauth2/token",
-    methods: ["POST"],
-    upstream: { type: "roundrobin", nodes: { "thunderid:8090": 1 } },
-    id: "idp-token-endpoint"
-  }' | curl --location --request PUT http://localhost:9180/apisix/admin/routes \
-    --header "Content-Type: application/json" \
-    --header "X-API-KEY: demo-apisix-admin-key" \
-    --data @-
+curl -fsS http://localhost:9081/_gateway-health/ready
 ```
-
-> **Why local (public_key) validation instead of JWKS?** With the issuer set to
-> `http://localhost:8090`, the JWKS URL advertised in the discovery document is
-> `http://localhost:8090/oauth2/jwks`, which the APISIX container cannot reach
-> (`localhost` there means APISIX itself). Verifying the RS256 signature locally
-> against ThunderID's public key needs no network call to the IdP — the `localhost`
-> issuer is only ever compared as a string (`valid_issuers`), never dereferenced.
-> `client_id` is required by the plugin schema but unused for local verification.
 
 ### Step 4: Start Member Services
 
@@ -541,9 +476,9 @@ here they are `localhost` ports.
 | Consent Portal | Public, for citizens | `http://localhost:5173`, this machine only |
 | ThunderID sign-in (authorize, login, discovery, JWKS) | Public, for citizens signing in | `http://localhost:8090`, this machine only |
 | ThunderID console and management APIs | Internal, for operators | `http://localhost:8090`, this machine only |
-| APISIX admin API | Internal | `http://localhost:9180`, this machine only |
-| Audit logs API (`/api/audit-logs`, needs `X-API-Key`) | Internal | Through the gateway on 9081; the audit service is due to be replaced |
-| Orchestration Engine, PDP, Consent Engine, audit service, PostgreSQL | Internal | Docker network only; no host port |
+| API gateway's management API (read-only) | Internal, for operators | `http://localhost:9180`, this machine only |
+| Audit logs API (`/api/audit-logs`, needs `X-API-Key`) | Internal, for operators | `http://localhost:3001`, this machine only; the audit service is due to be replaced |
+| Orchestration Engine, PDP, Consent Engine, PostgreSQL | Internal | Docker network only; no host port |
 | Identity Registry and Civil Registry | On each provider's own network, reached by the Orchestration Engine | `9090`, `9091` and `8080` by default |
 | Passport app | The consumer's own deployment | `http://localhost:3000` by default |
 
@@ -553,6 +488,90 @@ browser on this machine anyway. A deployment on a domain publishes them under
 that domain. Consumer apps never use ThunderID's own port: the passport app,
 which runs outside the exchange's Docker network like any consumer, gets its
 token and sends its queries through the gateway on 9081.
+
+## API Gateway
+
+The exchange's public entry point is the
+[WSO2 API Platform](https://github.com/wso2/api-platform) gateway
+(`GATEWAY_IMAGE_TAG` in `ndx/.env`), in three Compose services:
+
+- `gateway-controller` loads the routes in `ndx/config/gateway/apis/` when it
+  starts and configures the runtime. Its management API, on `127.0.0.1:9180`,
+  only reads: it refuses changes with 405.
+- `api-gateway`, the runtime (Envoy and a policy engine), serves the traffic on
+  9081.
+- `gateway-keys` writes, once per volume, the AES-256 key the controller
+  encrypts its stored data with.
+
+Both `gateway-controller` and `api-gateway` read `ndx/config/gateway/config.toml`.
+
+### Routes
+
+| Path | Methods | Token | Rate limit, a minute (`ndx/.env`) | Backend |
+|---|---|---|---|---|
+| `/public/graphql` | `POST` | Issued for `OE_AUDIENCE`, with scope `getdata` | `GATEWAY_RATE_LIMIT_GRAPHQL` per consumer app (the token's `client_id`) | Orchestration Engine |
+| `/oauth2/token` | `POST` | None | `GATEWAY_RATE_LIMIT_TOKEN`, shared by all callers | ThunderID |
+| `/api/v1/consents` and `/api/v1/consents/{consentId}` | `GET`, `PUT` on one consent, and `OPTIONS` for the browser's CORS preflight | Issued for `IDP_AUDIENCE`, the Consent Portal | `GATEWAY_RATE_LIMIT_CONSENTS` per citizen (the token's `IDP_SUBJECT_CLAIM`) | Consent Engine |
+
+Any other path or method gets 404, and a path containing `%2F` or `%5C` gets
+400. The gateway checks a token's signature against ThunderID's keys, and its
+issuer, audience and expiry, then forwards it in `Authorization`; the
+Orchestration Engine and the Consent Engine validate it again. From a browser,
+only the Consent Portal's origin (`CONSENT_PORTAL_URL`) may call the consent
+API. A route waits `GATEWAY_ROUTE_TIMEOUT_MS` for its backend, and a client has
+10 seconds to send its request headers.
+
+To change a route, edit its file and run `docker compose restart
+gateway-controller` in `ndx/`. After changing a gateway setting in `ndx/.env`,
+run `docker compose up -d gateway-controller api-gateway` there, or restart the
+stack with `./init.sh`. If a route file is invalid, the controller stops;
+`docker compose logs gateway-controller` says why. To list the loaded routes:
+
+```bash
+curl -u "admin:${GATEWAY_ADMIN_PASSWORD:-1234}" http://localhost:9180/api/management/v1/rest-apis
+```
+
+Route files read settings with `{{ env "NAME" }}`, from `gateway-controller`'s
+environment in `ndx/compose.yml`. This gateway version lets a route file read
+any of the controller's variables, including `GATEWAY_ADMIN_PASSWORD`, so CI
+fails when a route file reads a variable outside its list in
+`.github/workflows/ci.yml`.
+
+The gateway doesn't see a caller's own network address: its rate limiter takes
+the address from the first `X-Forwarded-For` entry, which a caller can set,
+and Envoy doesn't add the address it sees. So the limits key on what a token
+proves, and the token endpoint has one limit for all callers. Neither the
+gateway nor OpenNDX 0.7.0's Orchestration Engine caps the size of a request
+body or the depth and complexity of a GraphQL query.
+
+### HTTPS
+
+To serve HTTPS on `GATEWAY_HTTPS_PORT` as well as HTTP on `GATEWAY_PORT`:
+
+1. Put the certificate and its private key, PEM files named `listener.crt` and
+   `listener.key` and readable by user 10001, in `GATEWAY_TLS_DIR` (by default
+   `ndx/config/gateway/certs/`, where git ignores them).
+2. Set `GATEWAY_HTTPS_ENABLED=true` in `ndx/.env` and restart the stack.
+
+The listener accepts TLS 1.2, with forward-secret AEAD cipher suites only, and
+TLS 1.3. If either file is missing, the controller logs `Failed to create
+HTTPS listener`, the gateway serves nothing, and `init.sh` stops at its
+readiness check.
+
+### In production
+
+- **TLS:** a certificate for the exchange's domain; HTTP closed to the
+  internet or redirected to HTTPS; HSTS, which the `set-headers` policy can add.
+- **Management API:** its password from a secret store, given to
+  `gateway-controller` only.
+- **Limits by caller address:** at a load balancer or firewall in front of the
+  gateway, which sees the caller's address.
+- **Several runtimes:** rate-limit counters in a shared Redis (`backend =
+  "redis"` under `policy_configurations.ratelimit_v1` in `config.toml`).
+  WSO2 publishes a Helm chart for Kubernetes.
+- **Request size and query cost:** limits in front of the gateway, or in the
+  Orchestration Engine and the Consent Engine, since neither the gateway nor
+  OpenNDX 0.7.0 sets them.
 
 ## Member Images
 
@@ -925,7 +944,8 @@ Key configuration files you may need to modify:
 - `ndx/schema.graphql` - Unified GraphQL schema
 - `ndx/.env` - Environment variables for NDX services
 - `ndx/migrations/` - Database migrations and demo seed data, one folder per service
-- `ndx/config/apisix/conf.yaml` - API Gateway configuration
+- `ndx/config/gateway/config.toml` - API gateway configuration
+- `ndx/config/gateway/apis/` - API gateway routes, one file per backend
 - `ndx/config/thunderid/deployment.yaml` - FUDI/ThunderID configuration
 - `ndx/config/thunderid/bootstrap/02-admin-cli.yaml` - ThunderID ADMIN_CLI management client
 
@@ -963,5 +983,6 @@ For production deployments:
 4. Harden ThunderID configuration (rotate `ADMIN_PASSWORD`/`ADMIN_CLI_SECRET`, use a real SMTP server, use a CA-signed TLS certificate)
 5. Set up monitoring and logging
 6. Configure proper backup strategies
+7. Set up the API gateway as [In production](#in-production) describes
 
 See the [Security & Privacy](README.md#security--privacy) section in the main README for production recommendations.

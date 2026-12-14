@@ -1,35 +1,104 @@
-
 services:
-  etcd:
-    image: quay.io/coreos/etcd:v3.5.7
+  # The API gateway (WSO2 API Platform): the exchange's public entry point. The
+  # routes are files in config/gateway/apis/, which gateway-controller loads at
+  # startup (config/gateway/config.toml; see SETUP.md, "API gateway").
+
+  # One-shot: writes the AES-256 key the controller encrypts its stored data
+  # with, once per volume. It runs as the image's user (10001), which owns the
+  # volume because the image's /app/data does.
+  gateway-keys:
+    image: ghcr.io/wso2/api-platform/gateway-controller:${GATEWAY_IMAGE_TAG:-2026.09.24}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        key=/app/data/default-aesgcm256-v1.bin
+        if [ ! -s "$$key" ]; then
+          umask 0377
+          head -c 32 /dev/urandom > "$$key"
+        fi
+    volumes:
+      - gateway-keys:/app/data
+    restart: "no"
+
+  # Loads the routes and configures the runtime over xDS. Its management API is
+  # read-only (immutable mode) and for this machine only.
+  gateway-controller:
+    image: ghcr.io/wso2/api-platform/gateway-controller:${GATEWAY_IMAGE_TAG:-2026.09.24}
+    command: ["-config", "/etc/gateway-controller/config.toml"]
+    depends_on:
+      gateway-keys:
+        condition: service_completed_successfully
     environment:
-      - ETCD_LISTEN_CLIENT_URLS=http://0.0.0.0:2379
-      - ETCD_ADVERTISE_CLIENT_URLS=http://etcd:2379
-      - ETCD_LISTEN_PEER_URLS=http://0.0.0.0:2380
-      - ETCD_INITIAL_ADVERTISE_PEER_URLS=http://etcd:2380
-      - ETCD_INITIAL_CLUSTER=default=http://etcd:2380
-      - ETCD_INITIAL_CLUSTER_STATE=new
-      - ETCD_NAME=default
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - GATEWAY_ADMIN_USERNAME=${GATEWAY_ADMIN_USERNAME:-admin}
+      - GATEWAY_ADMIN_PASSWORD=${GATEWAY_ADMIN_PASSWORD:?Set GATEWAY_ADMIN_PASSWORD in ndx/.env}
+      - GATEWAY_HTTPS_ENABLED=${GATEWAY_HTTPS_ENABLED:-false}
+      - GATEWAY_ROUTE_TIMEOUT_MS=${GATEWAY_ROUTE_TIMEOUT_MS:-35000}
+      - IDP_ISSUER=${IDP_ISSUER:-http://localhost:8090}
+      - IDP_JWKS_URL=${IDP_JWKS_URL:-http://thunderid:8090/oauth2/jwks}
+      # Read by the route files in config/gateway/apis/.
+      - IDP_PORT=${IDP_PORT:-8090}
+      - OE_AUDIENCE=${OE_AUDIENCE:-http://api.openndx.local}
+      - IDP_AUDIENCE=${IDP_AUDIENCE:-CONSENT_PORTAL_APP}
+      - IDP_SUBJECT_CLAIM=${IDP_SUBJECT_CLAIM:-nic}
+      - CONSENT_PORTAL_URL=${CONSENT_PORTAL_URL:-http://localhost:5173}
+      - GATEWAY_RATE_LIMIT_GRAPHQL=${GATEWAY_RATE_LIMIT_GRAPHQL:-60}
+      - GATEWAY_RATE_LIMIT_TOKEN=${GATEWAY_RATE_LIMIT_TOKEN:-300}
+      - GATEWAY_RATE_LIMIT_CONSENTS=${GATEWAY_RATE_LIMIT_CONSENTS:-60}
+    ports:
+      - "127.0.0.1:${GATEWAY_ADMIN_PORT:-9180}:9090"
+    volumes:
+      - gateway-data:/app/data
+      - gateway-keys:/app/data/aesgcm-keys:ro
+      - ./config/gateway/config.toml:/etc/gateway-controller/config.toml:ro
+      - ./config/gateway/apis:/etc/api-platform-gateway/immutable_gateway/artifacts:ro
+      - ${GATEWAY_TLS_DIR:-./config/gateway/certs}:/app/listener-certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9092/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    mem_limit: ${GATEWAY_CONTROLLER_MEMORY_LIMIT:-128m}
     networks:
       - exchange-network
+    restart: unless-stopped
 
+  # The gateway runtime (Envoy and the policy engine), which serves the traffic.
   api-gateway:
+    image: ghcr.io/wso2/api-platform/gateway-runtime:${GATEWAY_IMAGE_TAG:-2026.09.24}
+    command: ["--pol.config", "/etc/policy-engine/config.toml"]
     depends_on:
-      - etcd
-    # 3.21.0; conf.yaml lists plugins that need a recent APISIX.
-    image: apache/apisix:3.21.0-ubuntu
+      gateway-controller:
+        condition: service_healthy
+    environment:
+      - GATEWAY_CONTROLLER_HOST=gateway-controller
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - GATEWAY_HTTPS_ENABLED=${GATEWAY_HTTPS_ENABLED:-false}
+      - GATEWAY_ROUTE_TIMEOUT_MS=${GATEWAY_ROUTE_TIMEOUT_MS:-35000}
+      - IDP_ISSUER=${IDP_ISSUER:-http://localhost:8090}
+      - IDP_JWKS_URL=${IDP_JWKS_URL:-http://thunderid:8090/oauth2/jwks}
     ports:
       # The exchange's public entry point, on every interface. Consumer apps
       # reach /public/graphql and /oauth2/token here; the passport app runs
       # outside the NDX network and calls it through host.docker.internal,
       # which on Linux is the Docker bridge IP rather than loopback.
-      - "${GATEWAY_PORT:-9081}:9081"
-      # The admin API and UI (fixed demo key) are for this machine only.
-      - "127.0.0.1:${GATEWAY_ADMIN_PORT:-9180}:9180"
+      - "${GATEWAY_PORT:-9081}:8080"
+      # The HTTPS listener, when GATEWAY_HTTPS_ENABLED is true.
+      - "${GATEWAY_HTTPS_PORT:-9443}:8443"
+    volumes:
+      - ./config/gateway/config.toml:/etc/policy-engine/config.toml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/_gateway-health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    mem_limit: ${GATEWAY_MEMORY_LIMIT:-512m}
     networks:
       - exchange-network
-    volumes:
-      - ./config/apisix/conf.yaml:/usr/local/apisix/conf/config.yaml
+    restart: unless-stopped
 
   # Stage A: seed the ThunderID image's bundled SQLite DB files into a named
   # volume so thunderid-setup/thunderid see a writable copy.
@@ -53,9 +122,8 @@ services:
   # /opt/thunderid/bootstrap: the image's 01-default-resources.yaml (default OU,
   # Person user type, Administrator role, Console app) plus our mounted files -
   # the ADMIN_CLI M2M client (used by init.sh to mint management tokens), the
-  # APISIX gateway M2M client, the consent-portal SPA client, CORS, the OE
-  # resource server and the Citizen user type. Import
-  # is upsert-safe, so re-running is a no-op.
+  # consent-portal SPA client, CORS, the OE resource server and the Citizen
+  # user type. Import is upsert-safe, so re-running is a no-op.
   #
   # Neither the passport app's M2M client nor the demo citizen user are here -
   # they're a data-consumer application and a citizen, not exchange
@@ -74,7 +142,6 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-1234}
       - ADMIN_CLI_SECRET=${ADMIN_CLI_SECRET:-1234}
       - DIRECT_AUTH_SECRET=${DIRECT_AUTH_SECRET:-1234}
-      - GATEWAY_CLIENT_SECRET=${GATEWAY_CLIENT_SECRET:-1234}
       - CONSENT_PORTAL_URL=${CONSENT_PORTAL_URL:-http://localhost:5173}
       - OE_AUDIENCE=${OE_AUDIENCE:-http://api.openndx.local}
       - PUBLIC_URL=${IDP_BASE_URL:-http://localhost:8090}
@@ -95,7 +162,6 @@ services:
       - thunderid-secrets:/opt/thunderid/config/secrets
       - ./config/thunderid/deployment.yaml:/opt/thunderid/deployment.yaml
       - ./config/thunderid/bootstrap/02-admin-cli.yaml:/opt/thunderid/bootstrap/02-admin-cli.yaml
-      - ./config/thunderid/bootstrap/03-gateway-app.yaml:/opt/thunderid/bootstrap/03-gateway-app.yaml
       - ./config/thunderid/bootstrap/04-consent-portal.yaml:/opt/thunderid/bootstrap/04-consent-portal.yaml
       - ./config/thunderid/bootstrap/05-cors.yaml:/opt/thunderid/bootstrap/05-cors.yaml
       - ./config/thunderid/bootstrap/06-oe-resource.yaml:/opt/thunderid/bootstrap/06-oe-resource.yaml
@@ -299,6 +365,10 @@ services:
       # Fail-closed API key auth - must match orchestration-engine's
       # audit.apiKey in config/openndx/oe.yaml.
       - ARGUS_API_KEY=${ARGUS_API_KEY:-test-audit-token}
+    ports:
+      # The audit logs API, for operators on this machine only (it needs the
+      # ARGUS_API_KEY); the Orchestration Engine writes to it over the network.
+      - "127.0.0.1:${AUDIT_SERVICE_PORT:-3001}:3001"
     volumes:
       # argus reads its enum config from configs/enums.yaml (relative to its
       # /app workdir) by default - a different path/plural than the old
@@ -372,6 +442,8 @@ networks:
     driver: bridge
 
 volumes:
+  gateway-data:
+  gateway-keys:
   pg_data:
   thunderid-db:
   thunderid-certs:
