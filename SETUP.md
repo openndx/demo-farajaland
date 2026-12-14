@@ -4,7 +4,7 @@ This guide will help you set up and run the OpenNDX Farajaland reference impleme
 
 The PDP, Consent Engine, Consent Portal and Orchestration Engine images are pinned
 to OpenNDX **v0.7.0**. ThunderID is pinned to **1.1.1**, newer than the 1.0.1
-that the openndx-core v0.7.0 release uses.
+that the OpenNDX v0.7.0 release uses.
 The member services and the passport app run from images published to
 `ghcr.io/openndx`; see [Member Images](#member-images).
 
@@ -686,11 +686,11 @@ lsof -ti:9081 | xargs kill -9
 This checkout targets OpenNDX **v0.7.0** (`0.7.0` container tags). The upstream
 release notes describe each step:
 
-- [v0.5.0 release notes](https://github.com/openndx/openndx-core/releases/tag/v0.5.0),
+- [v0.5.0 release notes](https://github.com/openndx/openndx/releases/tag/v0.5.0),
   including its "Upgrading from v0.4.0" section
-- [v0.6.0 release notes](https://github.com/openndx/openndx-core/releases/tag/v0.6.0)
-- [v0.6.1 owner-claim hotfix](https://github.com/openndx/openndx-core/releases/tag/v0.6.1)
-- [v0.7.0 release notes](https://github.com/openndx/openndx-core/releases/tag/v0.7.0)
+- [v0.6.0 release notes](https://github.com/openndx/openndx/releases/tag/v0.6.0)
+- [v0.6.1 owner-claim hotfix](https://github.com/openndx/openndx/releases/tag/v0.6.1)
+- [v0.7.0 release notes](https://github.com/openndx/openndx/releases/tag/v0.7.0)
 
 This is a demo environment, so upgrades don't preserve data. To move any older
 environment to v0.7.0, follow
@@ -741,9 +741,9 @@ the v0.7.0 tables and loads the demo data.
   `consent-bypass:read` and `consent-bypass:write` scopes to its ThunderID
   resources. Two known issues in v0.7.0 affect Portal Backend: updating an
   application's policy doesn't revoke fields that are left out
-  ([openndx-core#775](https://github.com/openndx/openndx-core/issues/775)), and
+  ([openndx#775](https://github.com/openndx/openndx/issues/775)), and
   request bodies aren't validated
-  ([openndx-core#776](https://github.com/openndx/openndx-core/issues/776)).
+  ([openndx#776](https://github.com/openndx/openndx/issues/776)).
   Upstream no longer publishes Admin Portal or Member Portal images.
 
 **Upgrade.** This deletes all local data, including ThunderID users, consents

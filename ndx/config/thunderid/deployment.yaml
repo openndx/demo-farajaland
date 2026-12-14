@@ -5,7 +5,7 @@ server:
   # unsubstituted template placeholder here parses as a YAML flow-mapping, which
   # setup.sh then re-exports as the (mangled) env var the Go binary substitutes
   # with, corrupting it too. Matches ghcr.io/thunder-id/thunderid's own shipped
-  # default and openndx-core's reference deployment.yaml, which use literals here
+  # default and OpenNDX's reference deployment.yaml, which use literals here
   # for the same reason. If IDP_PORT/IDP_BASE_URL in ndx/.env ever need to change,
   # update these to match.
   hostname: "0.0.0.0"

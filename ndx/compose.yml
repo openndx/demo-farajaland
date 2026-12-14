@@ -276,7 +276,7 @@ services:
       - exchange-network
 
   # LSFLK/argus - a generic, reusable audit-logging microservice. This
-  # replaces openndx-core's own (now-retired) audit-service; orchestration-
+  # replaces OpenNDX's own (now-retired) audit-service; orchestration-
   # engine's audit client targets argus directly. OpenNDX v0.7.0 uses
   # github.com/LSFLK/argus/pkg/audit v0.1.0.
   audit-service:
@@ -301,7 +301,7 @@ services:
     volumes:
       # argus reads its enum config from configs/enums.yaml (relative to its
       # /app workdir) by default - a different path/plural than the old
-      # openndx-core audit-service used. The YAML shape itself (enums:
+      # OpenNDX audit-service used. The YAML shape itself (enums:
       # eventTypes/eventActions/actorTypes/targetTypes) already matches
       # argus's own config.AuditEnums, unchanged.
       - ./config/audit/enums.yml:/app/configs/enums.yaml:ro
