@@ -143,7 +143,7 @@ fi
 warn_mock_user_password() {
     case "$MOCK_USER_PASSWORD" in
         *[\&\<\>\'\"]*)
-            print_warning "MOCK_USER_PASSWORD contains & < > ' or \". Because of a ThunderID 1.1.1 issue, the demo citizen cannot sign in with it (see SETUP.md)."
+            print_warning "MOCK_USER_PASSWORD contains & < > ' or \". Because of a ThunderID 1.1.1 issue, the demo citizen cannot sign in with it (see ndx/config/thunderid/README.md)."
             ;;
     esac
 }
@@ -338,7 +338,7 @@ thunderid_import_resource "Demo citizen user (suresh)" \
 print_info "Demo citizen username: suresh"
 echo ""
 # The API gateway loads its routes from config/gateway/apis/ when it starts
-# (see SETUP.md, "API gateway"). Wait until it serves them.
+# (see ndx/config/gateway/README.md). Wait until it serves them.
 print_info "Checking API gateway readiness..."
 for i in $(seq 1 30); do
     if curl -fsS -o /dev/null --connect-timeout 5 --max-time 10 \

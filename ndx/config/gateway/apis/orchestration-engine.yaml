@@ -8,7 +8,7 @@
 #
 # Rate limit: GATEWAY_RATE_LIMIT_GRAPHQL requests a minute for each consumer
 # app, keyed on the token's client_id claim. The gateway can't see a caller's
-# own address (see SETUP.md), so limits key on what the token proves.
+# own address (see ../README.md), so limits key on what the token proves.
 apiVersion: gateway.api-platform.wso2.com/v1
 kind: RestApi
 metadata:

@@ -116,7 +116,7 @@ Client → GraphQL Query (retry) → API Gateway → Data Response
 
 **Component**: WSO2 API Platform gateway: `gateway-controller`, which loads the
 routes from `ndx/config/gateway/apis/`, and the `api-gateway` runtime (Envoy and
-a policy engine). See [SETUP.md](SETUP.md#api-gateway).
+a policy engine). See [its README](ndx/config/gateway/README.md).
 
 **Responsibilities**:
 - **Request Routing**: Only the listed operations reach the Orchestration Engine,
@@ -869,7 +869,7 @@ the gateway: the Identity Registry Adapter, a data integrator that serves GraphQ
 in front of the Identity Registry's REST API, and the Civil Registry, which
 serves GraphQL itself. The diagram shows the default ports from `ndx/.env`.
 [Production Mapping](SETUP.md#production-mapping) lists what each port maps to
-in production, and [Routes](SETUP.md#routes) lists the gateway's routes.
+in production, and [Routes](ndx/config/gateway/README.md#routes) lists the gateway's routes.
 
 ![The local stack's services grouped by exposure. Open on every interface: the API gateway runtime, on 9081 (HTTP) and 9443 (HTTPS when enabled). The passport app gets its token and sends its GraphQL queries there, and the citizen's browser calls the consent API there. The gateway forwards to the Orchestration Engine, the Consent Engine and ThunderID, and gets its routes from the gateway controller. Open on this machine only: ThunderID (8090), where the browser signs in; the gateway controller (9180); the audit service (3001); and the Consent Portal (5173). No host port: the Orchestration Engine, Consent Engine, Policy Decision Point and PostgreSQL. The Orchestration Engine sends sub-queries to the data providers outside the stack: the Identity Registry Adapter, a data integrator in front of the Identity Registry's REST API, and the Civil Registry, which serves GraphQL itself.](docs/diagrams/deployment.svg)
 

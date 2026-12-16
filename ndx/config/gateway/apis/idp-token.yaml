@@ -4,7 +4,7 @@
 #
 # Rate limit: GATEWAY_RATE_LIMIT_TOKEN requests a minute in total, shared by
 # all callers, to protect ThunderID from floods. The callers have no token
-# yet, and the gateway can't see a caller's own address (see SETUP.md), so
+# yet, and the gateway can't see a caller's own address (see ../README.md), so
 # there is nothing trustworthy to key a per-caller limit on.
 apiVersion: gateway.api-platform.wso2.com/v1
 kind: RestApi

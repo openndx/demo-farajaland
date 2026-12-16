@@ -74,20 +74,8 @@ cd demo-farajaland
 
 ### 2. Hostname Resolution (No Action Needed)
 
-**No `/etc/hosts` changes are required.**
-
-ThunderID's OIDC issuer is `http://localhost:8090`. Your browser reaches it
-directly, and the containers reach ThunderID over the Docker network — so a single
-issuer works everywhere with no host-file edits and no host-IP detection.
-
-ThunderID runs over HTTP with `server.http_only: true` in
-`ndx/config/thunderid/deployment.yaml`. Browser login, discovery, token requests
-and container-side JWKS fetches all use HTTP; no certificate exception is needed.
-
-After switching an existing stack from HTTPS, restart it through `init.sh` so
-the containers pick up the HTTP URLs. Use a fresh browser
-session to discard login state for the previous issuer. Changing only the
-protocol does not require deleting database volumes.
+No `/etc/hosts` changes are needed: [ThunderID's README](ndx/config/thunderid/README.md#how-it-runs)
+explains why.
 
 ### 3. Make the Initialization Script Executable
 
@@ -113,12 +101,9 @@ may contain characters such as `/`, `&` and `#`; quote a value that contains
 ` #`, which otherwise starts a comment. Avoid `$` (Docker Compose expands it)
 and `"` or `\` (ThunderID inserts some secrets into quoted YAML).
 
-> **Known ThunderID 1.1.1 issue:** ThunderID HTML-escapes the password typed at
-> sign-in (`&` becomes `&amp;`) but stores a password set through its API or
-> `/import` as given. A user whose password was set that way cannot sign in if
-> it contains `&`, `<`, `>`, `'` or `"`. This includes the demo citizen,
-> imported by `init.sh` with `MOCK_USER_PASSWORD`, so `init.sh` warns if that
-> password contains one of them. Client secrets are not affected.
+> **Known ThunderID 1.1.1 issue:** the demo citizen can't sign in if
+> `MOCK_USER_PASSWORD` contains `&`, `<`, `>`, `'` or `"`; see
+> [ThunderID's README](ndx/config/thunderid/README.md#passwords-thunderid-111-cant-sign-in-with).
 
 **Volume Cleanup Behavior:**
 
@@ -398,34 +383,9 @@ docker compose ps
 
 ### Step 2: Configure FUDI Applications
 
-ThunderID's bootstrap (`config/thunderid/bootstrap/02-admin-cli.yaml`) already creates
-an `ADMIN_CLI` M2M client with management API access during `docker compose up`, so
-you can create the required applications with curl instead of a browser console.
-If you changed the secrets in `.env`, load them into your shell first with
-`set -a; . ./.env; set +a`:
-
-```bash
-# Run from the host shell, which reaches ThunderID at the published localhost:8090
-# port - no /etc/hosts entry needed.
-
-# Mint a management token from the ADMIN_CLI client created during bootstrap
-TOKEN=$(curl -sS -u "ADMIN_CLI:${ADMIN_CLI_SECRET:-1234}" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=client_credentials" -d "scope=system" \
-  --data-urlencode "resource=https://localhost:8090/mcp" \
-  http://localhost:8090/oauth2/token | jq -r .access_token)
-
-# Use $TOKEN as a Bearer token against ThunderID's /import API to register the
-# passport app (config/thunderid/data-consumers/passport-application.yaml) and
-# the demo citizen (config/thunderid/demo-citizens/mock-user.yaml), as init.sh
-# does. The Consent Portal's client is already there from the bootstrap.
-```
-
-Or simply run `./init.sh`, which performs all of this automatically.
-
-The System resource's `https://localhost:8090/mcp` identifier has been fixed
-since ThunderID 1.0.1, including in HTTP mode. It is an OAuth audience string; the
-management token and application API requests still connect over HTTP.
+Register the passport app and the demo citizen in ThunderID, as
+[ThunderID's README](ndx/config/thunderid/README.md#what-initsh-imports) describes.
+`./init.sh` does this for you.
 
 ### Step 3: Check the API Gateway
 
@@ -491,87 +451,8 @@ token and sends its queries through the gateway on 9081.
 
 ## API Gateway
 
-The exchange's public entry point is the
-[WSO2 API Platform](https://github.com/wso2/api-platform) gateway
-(`GATEWAY_IMAGE_TAG` in `ndx/.env`), in three Compose services:
-
-- `gateway-controller` loads the routes in `ndx/config/gateway/apis/` when it
-  starts and configures the runtime. Its management API, on `127.0.0.1:9180`,
-  only reads: it refuses changes with 405.
-- `api-gateway`, the runtime (Envoy and a policy engine), serves the traffic on
-  9081.
-- `gateway-keys` writes, once per volume, the AES-256 key the controller
-  encrypts its stored data with.
-
-Both `gateway-controller` and `api-gateway` read `ndx/config/gateway/config.toml`.
-
-### Routes
-
-| Path | Methods | Token | Rate limit, a minute (`ndx/.env`) | Backend |
-|---|---|---|---|---|
-| `/public/graphql` | `POST` | Issued for `OE_AUDIENCE`, with scope `getdata` | `GATEWAY_RATE_LIMIT_GRAPHQL` per consumer app (the token's `client_id`) | Orchestration Engine |
-| `/oauth2/token` | `POST` | None | `GATEWAY_RATE_LIMIT_TOKEN`, shared by all callers | ThunderID |
-| `/api/v1/consents` and `/api/v1/consents/{consentId}` | `GET`, `PUT` on one consent, and `OPTIONS` for the browser's CORS preflight | Issued for `IDP_AUDIENCE`, the Consent Portal | `GATEWAY_RATE_LIMIT_CONSENTS` per citizen (the token's `IDP_SUBJECT_CLAIM`) | Consent Engine |
-
-Any other path or method gets 404, and a path containing `%2F` or `%5C` gets
-400. The gateway checks a token's signature against ThunderID's keys, and its
-issuer, audience and expiry, then forwards it in `Authorization`; the
-Orchestration Engine and the Consent Engine validate it again. From a browser,
-only the Consent Portal's origin (`CONSENT_PORTAL_URL`) may call the consent
-API. A route waits `GATEWAY_ROUTE_TIMEOUT_MS` for its backend, and a client has
-10 seconds to send its request headers.
-
-To change a route, edit its file and run `docker compose restart
-gateway-controller` in `ndx/`. After changing a gateway setting in `ndx/.env`,
-run `docker compose up -d gateway-controller api-gateway` there, or restart the
-stack with `./init.sh`. If a route file is invalid, the controller stops;
-`docker compose logs gateway-controller` says why. To list the loaded routes:
-
-```bash
-curl -u "admin:${GATEWAY_ADMIN_PASSWORD:-1234}" http://localhost:9180/api/management/v1/rest-apis
-```
-
-Route files read settings with `{{ env "NAME" }}`, from `gateway-controller`'s
-environment in `ndx/compose.yml`. This gateway version lets a route file read
-any of the controller's variables, including `GATEWAY_ADMIN_PASSWORD`, so CI
-fails when a route file reads a variable outside its list in
-`.github/workflows/ci.yml`.
-
-The gateway doesn't see a caller's own network address: its rate limiter takes
-the address from the first `X-Forwarded-For` entry, which a caller can set,
-and Envoy doesn't add the address it sees. So the limits key on what a token
-proves, and the token endpoint has one limit for all callers. Neither the
-gateway nor OpenNDX 0.7.0's Orchestration Engine caps the size of a request
-body or the depth and complexity of a GraphQL query.
-
-### HTTPS
-
-To serve HTTPS on `GATEWAY_HTTPS_PORT` as well as HTTP on `GATEWAY_PORT`:
-
-1. Put the certificate and its private key, PEM files named `listener.crt` and
-   `listener.key` and readable by user 10001, in `GATEWAY_TLS_DIR` (by default
-   `ndx/config/gateway/certs/`, where git ignores them).
-2. Set `GATEWAY_HTTPS_ENABLED=true` in `ndx/.env` and restart the stack.
-
-The listener accepts TLS 1.2, with forward-secret AEAD cipher suites only, and
-TLS 1.3. If either file is missing, the controller logs `Failed to create
-HTTPS listener`, the gateway serves nothing, and `init.sh` stops at its
-readiness check.
-
-### In production
-
-- **TLS:** a certificate for the exchange's domain; HTTP closed to the
-  internet or redirected to HTTPS; HSTS, which the `set-headers` policy can add.
-- **Management API:** its password from a secret store, given to
-  `gateway-controller` only.
-- **Limits by caller address:** at a load balancer or firewall in front of the
-  gateway, which sees the caller's address.
-- **Several runtimes:** rate-limit counters in a shared Redis (`backend =
-  "redis"` under `policy_configurations.ratelimit_v1` in `config.toml`).
-  WSO2 publishes a Helm chart for Kubernetes.
-- **Request size and query cost:** limits in front of the gateway, or in the
-  Orchestration Engine and the Consent Engine, since neither the gateway nor
-  OpenNDX 0.7.0 sets them.
+[The gateway's README](ndx/config/gateway/README.md) describes its services, routes,
+settings and HTTPS listener, and what changes in production.
 
 ## Member Images
 
@@ -581,61 +462,8 @@ settings in `ndx/.env`, and explains how to release a new version.
 
 ## Database Migrations
 
-PostgreSQL holds one database per service: `pdp_db` for the Policy Decision
-Point, `ce_db` for the Consent Engine and `audit_db` for the audit service. The
-names are set in `ndx/.env`. On every `docker compose up`, the one-shot `migrate`
-service prepares them before those services start. It uses the `migrate`
-command from [OpenNSW/tools](https://github.com/OpenNSW/tools/tree/main/migrator)
-(`github.com/OpenNSW/tools/migrator/cmd/migrate`, pinned in
-`ndx/migrations/Dockerfile`), and runs three steps:
-
-1. Creates any database that is missing.
-2. Applies each service's pending migrations from `ndx/migrations/<service>/`,
-   and records them in that database's `__migrations` table.
-3. Loads the demo data in `ndx/migrations/pdp/seed/demo.sql`. It inserts only
-   rows that are missing, so it never overwrites changes made through the PDP API.
-
-The audit service creates its own tables, so it gets only its database.
-
-```
-ndx/migrations/
-├── Dockerfile                    # the migrate tool, on a postgres image for psql
-├── config.yaml                   # the tool's connection settings, read from the environment
-├── run.sh                        # the three steps above
-├── pdp/
-│   ├── 000001_initial_schema.sql
-│   └── seed/demo.sql             # demo field policies and the passport app's grants
-└── ce/
-    └── 000001_initial_schema.sql
-```
-
-To see which migrations are applied, from `ndx/`:
-
-```bash
-docker compose run --rm migrate status
-```
-
-**Adding a migration.** Add the next numbered file to the service's folder, for
-example `ndx/migrations/pdp/000002_add_example.sql`. Put the schema change under
-`-- @UP` and the statements that undo it under `-- @DOWN`. Versions run 000001,
-000002, … with no gaps. Don't edit a migration that has already been applied:
-the tool never re-runs it, so the edit wouldn't reach existing databases. To roll
-back a service's last migration, run `docker compose run --rm migrate down pdp`
-(or `ce`). Compose mounts `ndx/migrations`, so SQL changes need no rebuild.
-
-**Demo access grants.** The seed gives the passport application an access grant
-to each demo field. Each grant expires `DEMO_ACCESS_GRANT_TTL` after it's seeded.
-The TTL is set in `ndx/.env` as a PostgreSQL interval, such as `30 days`, and
-defaults to `1 year`. Grants are seeded once: later runs leave existing grants as
-they are, including revoked and expired ones. With `CLEAN_START=true`, the
-default, `init.sh` removes the volumes when it exits, so each run gets new
-grants. If you keep volumes for longer than the TTL, the passport application
-gets `PDP_NOT_ALLOWED` ("Access expired"). Run `docker compose down -v` to start
-over.
-
-Volumes created before this layout keep every table in one database,
-`testdb2`, which no service uses any more. `migrate` creates the new databases
-next to it and starts them empty. To remove it, run `docker compose down -v`.
+[ndx/migrations/README.md](ndx/migrations/README.md) describes the databases, the
+`migrate` service, how to add a migration, and the demo grants.
 
 ## Troubleshooting
 
@@ -938,6 +766,6 @@ For production deployments:
 4. Harden ThunderID configuration (rotate `ADMIN_PASSWORD`/`ADMIN_CLI_SECRET`, use a real SMTP server, use a CA-signed TLS certificate)
 5. Set up monitoring and logging
 6. Configure proper backup strategies
-7. Set up the API gateway as [In production](#in-production) describes
+7. Set up the API gateway as [In production](ndx/config/gateway/README.md#in-production) describes
 
 See the [Security & Privacy](README.md#security--privacy) section in the main README for production recommendations.
