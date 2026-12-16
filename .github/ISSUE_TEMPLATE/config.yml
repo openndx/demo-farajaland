@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Report a security vulnerability
+    url: https://github.com/openndx/demo-farajaland/security/advisories/new
+    about: Report it privately, not in a public issue. See SECURITY.md for the other ways to report.
+  - name: 💬 Ask about OpenNDX
+    url: https://github.com/openndx/openndx/discussions
+    about: Ask questions about OpenNDX itself in its GitHub Discussions.

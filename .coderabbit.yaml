@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+# CodeRabbit's review settings. Keys left out keep CodeRabbit's defaults,
+# including the "chill" profile: https://docs.coderabbit.ai/reference/configuration
+# The rules come from AGENTS.md and CONTRIBUTING.md, read as code guidelines.
+
+tone_instructions: >-
+  Comment only on what must change. Say what is wrong, show the evidence in the
+  code, and say what to change, in plain words. No praise, and no restating what
+  is fine.
+
+reviews:
+  # The pull request template's Summary already describes the change.
+  high_level_summary: false
+  # The team is small.
+  suggested_labels: false
+  suggested_reviewers: false
+  auto_review:
+    # Each reviewed push uses one of the free plan's reviews, which are limited
+    # per developer per hour. Automatic reviews pause after two reviewed pushes:
+    # `@coderabbitai review` asks for one more, and `@coderabbitai resume`
+    # restarts them.
+    auto_pause_after_reviewed_commits: 2
+  path_filters:
+    # Written by Ballerina.
+    - "!**/Dependencies.toml"
+    # Exported by scripts/diagrams.sh from the .drawio file beside each.
+    - "!docs/diagrams/*.svg"
+  path_instructions:
+    - path: "**/*.{py,bal,ts,tsx,js,sh,sql}"
+      instructions: >-
+        Check CONTRIBUTING.md's Code Rules. Flag above all a fix that hides a
+        symptom instead of its cause, a hack, a hardcoded value that differs
+        between deployments, an error path that allows access, and personal
+        data, tokens or secrets written to a log or an error message.
+    - path: "**"
+      instructions: >-
+        Flag any real country's names, ID formats, currencies, laws or other terms
+        (CONTRIBUTING.md, Code Rules). Farajaland, a fictional country, is fine,
+        including its sample data such as its NICs (FL- and 10 digits), and so is
+        the copyright holder's name in a license header.
+    - path: "ndx/**"
+      instructions: >-
+        Settings come from ndx/.env, with their defaults documented there: a value
+        that differs between deployments isn't hardcoded in compose.yml, a
+        configuration file or a script. A port that only this machine needs binds
+        to 127.0.0.1.
+    - path: "ndx/config/gateway/**"
+      instructions: >-
+        Every route checks a token with jwt-auth, except ThunderID's token
+        endpoint. Rate limits key on a token claim or a constant, never on
+        X-Forwarded-For, which a caller can set. A route file reads only the
+        variables that its list in .github/workflows/ci.yml allows.
+    - path: "ndx/migrations/**"
+      instructions: >-
+        Migrations are numbered with no gaps, and each has a -- @UP and a
+        -- @DOWN block. The SQL of a migration that has been applied never
+        changes; a schema change is a new migration. The seed stays safe to
+        re-run.
+    - path: "{**/*.md,members/**/*openapi*.{yaml,json}}"
+      instructions: >-
+        Check each changed statement against the code, and flag one that the code
+        contradicts (CONTRIBUTING.md, Writing Documentation).
+  pre_merge_checks:
+    title:
+      requirements: >-
+        Conventional Commits, as CONTRIBUTING.md's Branches and Commits section
+        describes: `<type>(<scope>)!: <description>`. The type is feat, fix,
+        refactor, docs, test, build, chore, ci or style. The scope, when used,
+        names the area the change affects, with several areas separated by
+        commas; a change to the whole repository leaves it out. `!` marks a
+        breaking change.
+    custom_checks:
+      - name: Root-cause fix
+        uses_linked_issues: false
+        instructions: >-
+          Pass unless the pull request fixes a bug without changing its cause, or
+          without a test that fails before the fix (CONTRIBUTING.md, Code Rules).
+          Name the symptom it only hides, or the missing test. A pull request that
+          fixes no bug passes.
+      - name: Provider contract in step
+        uses_linked_issues: false
+        instructions: >-
+          Pass unless the pull request changes a data provider's fields or
+          arguments without the matching changes, in the same pull request, to the
+          @sourceInfo mappings in ndx/schema.graphql, the argMappings in
+          ndx/config/openndx/oe.yaml, the field policies and grants in
+          ndx/migrations/pdp/seed/demo.sql, and the member service's README and
+          API specification (CONTRIBUTING.md, Making Changes). Name each missing
+          update.
+      - name: Docs in step
+        uses_linked_issues: false
+        instructions: >-
+          Pass unless the pull request changes behavior that a Markdown doc
+          describes, such as a setting in ndx/.env or its default, a port, a
+          route, a command or a script's output, without updating that doc. Name
+          the doc and the statement that is now wrong.
+
+knowledge_base:
+  code_guidelines:
+    # AGENTS.md is read by default.
+    filePatterns:
+      - CONTRIBUTING.md
