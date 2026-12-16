@@ -94,7 +94,7 @@ The server answers:
 - **`GET /api/health`** returns the server's status and the time, such as `{"status":"ok","timestamp":"2026-12-16T14:36:15.444Z"}`.
 - **Any other path** serves the client from `client/dist`, with `index.html` for the app's own routes.
 
-[SETUP.md](../../../../SETUP.md#test-the-exchange-through-the-passport-api) shows a query through `POST /api/graphql`, before and after consent.
+[The walkthrough](../../../../docs/WALKTHROUGH.md#7-the-same-through-the-api) shows a query through `POST /api/graphql`, before and after consent.
 
 ## Tests
 

@@ -60,7 +60,7 @@ body or the depth and complexity of a GraphQL query.
 
 ## Settings
 
-The gateway's settings are in the "API GATEWAY" section of [`ndx/.env`](../../.env), whose comments describe each one: the image tag, the host ports (`GATEWAY_PORT`, `GATEWAY_ADMIN_PORT`, `GATEWAY_HTTPS_PORT`), the management API's credentials, HTTPS (`GATEWAY_HTTPS_ENABLED`, `GATEWAY_TLS_DIR`), the route timeout, the rate limits and the memory limits. The routes also read `OE_AUDIENCE`, `IDP_AUDIENCE`, `IDP_SUBJECT_CLAIM`, `IDP_PORT` and `CONSENT_PORTAL_URL` from the same file.
+The gateway's settings are in the "API GATEWAY" section of [`ndx/.env`](../../.env), whose comments describe each one: the image tag, the host ports (`GATEWAY_PORT`, `GATEWAY_ADMIN_PORT`, `GATEWAY_HTTPS_PORT`), the credentials for the management API, HTTPS (`GATEWAY_HTTPS_ENABLED`, `GATEWAY_TLS_DIR`), the route timeout, the rate limits and the memory limits. The routes also read `OE_AUDIENCE`, `IDP_AUDIENCE`, `IDP_SUBJECT_CLAIM`, `IDP_PORT` and `CONSENT_PORTAL_URL` from the same file.
 
 ## HTTPS
 

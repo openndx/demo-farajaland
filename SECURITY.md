@@ -44,7 +44,7 @@ This policy covers what this repository publishes:
 
 It doesn't cover:
 
-- **The demo's local-only setup**, which works as intended:
+- **The demo's local-only setup**, which works as intended and which [Architecture](docs/ARCHITECTURE.md#what-is-exposed) describes:
   - the secrets committed in `ndx/.env` and in the member services, which are demo values;
   - plain HTTP unless the gateway's HTTPS listener is turned on;
   - the member services and the passport app's server, which have no sign-in and publish their ports on every network interface;

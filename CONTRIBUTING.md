@@ -38,7 +38,7 @@ Running the stack needs only Docker, Bash, curl and jq; the images contain every
 
 ## Running the Stack
 
-[SETUP.md](SETUP.md) explains how to start the stack with `./init.sh`, what it starts, and how to stop it.
+[Setting up Farajaland](docs/SETUP.md) explains how to start the stack with `./init.sh`, what it starts, and how to stop it.
 
 To try a change to a member service, set its `*_BUILD_LOCAL` setting to `true` in `ndx/.env`. `./init.sh` then builds that service's image from your checkout instead of pulling the published one (see [the member services' settings](members/README.md#settings)).
 
