@@ -1,10 +1,10 @@
 name: CI
 
 # Checks every pull request and every push to main: the scripts, the Compose
-# configuration, the mock data, the API gateway's configuration and routes, the
-# Identity Registry Adapter's and the Vehicle Registry's tests, and the five
-# member images and the migrate image, which are built (not pushed) from their
-# Dockerfiles.
+# configuration, the mock data, the API gateway's configuration and routes, that
+# each diagram's SVG is up to date, the Identity Registry Adapter's and the
+# Vehicle Registry's tests, and the five member images and the migrate image,
+# which are built (not pushed) from their Dockerfiles.
 on:
   pull_request:
   push:
@@ -40,6 +40,15 @@ jobs:
           git ls-files '*mock_data.json' | while read -r f; do
             python3 -m json.tool "$f" > /dev/null && echo "ok: $f"
           done
+
+  diagrams:
+    name: Diagram Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Each diagram's SVG is up to date
+        run: bash scripts/diagrams.sh check
 
   api-gateway:
     name: API gateway configuration and routes
