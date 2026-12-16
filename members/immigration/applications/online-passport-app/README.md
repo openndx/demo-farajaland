@@ -1,210 +1,104 @@
-# Online Passport Application System
+# Online Passport Application
 
-A modern passport application system built with **React + Vite** for the frontend and **Express.js** for the backend.
+The Immigration Department's passport application form, the data consumer in the Farajaland demo. When the applicant clicks **Load My Details**, the app asks the exchange for their details in one GraphQL query and fills in the form from the answer. The applicant first approves the sharing in the Consent Portal.
 
-## Features
+The app has two parts, each with its versions in its own `package.json`:
 
-✅ **Mock FUDI Login** (local demo session)
-✅ **8-Step Application Form** with validation
-✅ **GraphQL Integration** for government data (NDX)
-✅ **Payment Gateway** (simulated)
-✅ **Document Upload** functionality
-✅ **Application Status Tracking**
-✅ **Verifiable Credentials** (W3C standard)
-✅ **Responsive Design** with Tailwind CSS
+- **`client/`**: the React app, built with Vite, TypeScript, Tailwind CSS, shadcn/ui and Apollo Client.
+- **`server/`**: an Express server. It serves the built client, and passes the client's GraphQL queries to the exchange with the app's own token.
 
-## Tech Stack
+## How It Uses the Exchange
 
-### Frontend
-- **React 18** - UI library
-- **Vite** - Build tool and dev server
-- **TypeScript** - Type safety
-- **React Router** - Client-side routing
-- **Tailwind CSS** - Styling
-- **shadcn/ui** - UI components (built on Radix UI)
-- **Apollo Client** - GraphQL client
-- **React Hook Form + Zod** - Form validation
+1. **Sign-in is a mock.** The FUDI number (`3434 3434 3434`) and the one-time code (`232323`) are filled in, and no identity provider is called. The app stores a fixed applicant, Suresh Fernando, NIC `FL-4829105736`, in the browser's local storage as `fudi_user`. `/apply` sends a visitor without it to `/login`.
+2. **Load My Details** sends the `GetPersonInfo` query for that NIC to the server's `POST /api/graphql`. The query asks for:
+   - `fullName`, `name`, `otherNames`, `address`, `profession`, `dateOfBirth` and `sex`;
+   - `birthInfo` (`birthRegistrationNumber`, `birthPlace`, `district`).
+3. **The server forwards the query.**
+   - It gets an access token from `TOKEN_URL` with the client credentials grant, and keeps it until 30 seconds before it expires.
+   - It forwards the query to `NDX_GRAPHQL_API_URL` with that token.
+   - Nothing about the applicant goes with the query except the NIC in it. The server itself has no sign-in ([#94](https://github.com/openndx/demo-farajaland/issues/94)).
+4. **The applicant gives consent.** If the answer's first error has the code `CE_NOT_APPROVED`:
+   - The client opens the error's `consentPortalUrl` in a new tab, which the browser's pop-up blocker may stop.
+   - The citizen signs in to the Consent Portal and approves or rejects.
+   - The portal posts the message `consentGranted` to the app either way. On that message, the app waits 500 ms and sends the query again.
 
-### Backend
-- **Express.js** - Web server
-- **TypeScript** - Type safety
-- **Axios** - HTTP client
-- **GraphQL** - API integration
-- **OAuth2** - Token management
+   After a rejection, that query opens a new consent request in another new tab ([#94](https://github.com/openndx/demo-farajaland/issues/94)).
 
-## Project Structure
+5. **The form fills in** from the answer's data. Any other error, or an answer without `personInfo`, shows a notification instead.
 
-```
-online-passport-app/
-├── client/                 # React + Vite frontend
-│   ├── src/
-│   │   ├── components/     # Reusable components
-│   │   │   ├── ui/        # shadcn/ui components
-│   │   │   └── form-steps/ # Form step components
-│   │   ├── pages/          # Page components (routes)
-│   │   ├── lib/            # Utilities and configs
-│   │   ├── hooks/          # Custom React hooks
-│   │   ├── context/        # React contexts
-│   │   └── types/          # TypeScript types
-│   └── package.json
-├── server/                 # Express.js backend
-│   ├── src/
-│   │   ├── routes/         # API route handlers
-│   │   ├── middleware/     # Express middleware
-│   │   └── index.ts        # Server entry point
-│   └── package.json
-├── package.json            # Root package (scripts)
-└── README.md
-```
+The other screens don't call the exchange:
 
-## Getting Started
+- the rest of the application form;
+- a simulated payment (`/payment`);
+- a confirmation page (`/success`), which offers a download shaped like a W3C verifiable credential, with a placeholder signature;
+- application tracking (`/status`).
 
-### Prerequisites
+## Running
 
-- Node.js 18+ and npm
-- Git
+In the Farajaland stack, `members/run-member-services.sh` runs the published image with the settings below; see [Member services](../../../README.md).
 
-### Installation
-
-1. **Clone or navigate to the project:**
-   ```bash
-   cd online-passport-app
-   ```
-
-2. **Install dependencies for all packages:**
-   ```bash
-   # Install root dependencies
-   npm install
-
-   # Install client dependencies
-   cd client && npm install --cache /tmp/.npm && cd ..
-
-   # Install server dependencies
-   cd server && npm install --cache /tmp/.npm && cd ..
-   ```
-
-### Development
-
-Run both client and server with a single command:
+With Docker, from this folder:
 
 ```bash
+docker build -t farajaland/online-passport-app:local .
+docker run --rm -p 3000:3000 \
+  --add-host=host.docker.internal:host-gateway \
+  -e TOKEN_URL=http://host.docker.internal:9081/oauth2/token \
+  -e NDX_GRAPHQL_API_URL=http://host.docker.internal:9081/public/graphql \
+  -e CLIENT_ID=passport-app -e CLIENT_SECRET=<the secret> \
+  farajaland/online-passport-app:local
+```
+
+For development, with Node.js 20.19 or later, or 22.12 or later (Vite's requirement):
+
+```bash
+npm install
+(cd client && npm install)
+(cd server && npm install)
 npm run dev
 ```
 
-This will start:
-- **Frontend** on `http://localhost:5173` (Vite dev server)
-- **Backend** on `http://localhost:3000` (Express server)
+- **`npm run dev`** starts the Vite dev server on <http://localhost:5174>, which passes `/api` to the Express server on port 3000.
+- **`npm run build`** builds both parts.
+- **`npm start`** serves the built app on the server's port.
 
-The frontend will proxy API requests to the backend, avoiding CORS issues.
+## Settings
 
-### Production Build
+The server reads these from its environment, or from a `.env` file in its working directory:
 
-1. **Build both client and server:**
-   ```bash
-   npm run build
-   ```
+| Variable              | Default                    | Meaning                                                                                                        |
+| --------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `PORT`                | `3000`                     | The port the server listens on.                                                                                |
+| `TOKEN_URL`           | none                       | The token endpoint. In the stack, the API gateway's `/oauth2/token`.                                           |
+| `CLIENT_ID`           | none                       | The app's client ID, sent with its secret in HTTP Basic. In the stack, `passport-app`.                         |
+| `CLIENT_SECRET`       | none                       | The app's client secret. In the stack, `PASSPORT_CLIENT_SECRET` in `ndx/.env`.                                 |
+| `TOKEN_RESOURCE`      | `http://api.openndx.local` | The resource the token is for: the Orchestration Engine's audience. In the stack, `OE_AUDIENCE` in `ndx/.env`. |
+| `TOKEN_SCOPE`         | `getdata`                  | The scope the token asks for.                                                                                  |
+| `NDX_GRAPHQL_API_URL` | none                       | The exchange's GraphQL endpoint. In the stack, the API gateway's `/public/graphql`.                            |
 
-2. **Start the production server:**
-   ```bash
-   npm start
-   ```
+Without `TOKEN_URL`, `CLIENT_ID` or `CLIENT_SECRET`, every query fails. The client reads `VITE_API_URL` when it's built; its default, `/api`, is the server that serves it.
 
-The Express server will serve the built React app from `http://localhost:3000`.
+## Endpoints
 
-### Individual Commands
+The server answers:
 
-- `npm run dev:client` - Run only the frontend dev server
-- `npm run dev:server` - Run only the backend dev server
-- `npm run build:client` - Build frontend for production
-- `npm run build:server` - Build backend for production
+- **`POST /api/graphql`** forwards the request's `query` and `variables` and returns the exchange's answer as it is, errors included.
+  - If the token can't be fetched, the server returns HTTP 500.
+  - If the exchange answers with an HTTP error, the server returns that status.
+  - Either way, the body is one error: the exchange's first error message and code, or `GraphQL request failed` and `INTERNAL_SERVER_ERROR`.
+- **`GET /api/health`** returns the server's status and the time, such as `{"status":"ok","timestamp":"2026-12-16T14:36:15.444Z"}`.
+- **Any other path** serves the client from `client/dist`, with `index.html` for the app's own routes.
 
-## Environment Variables
+[SETUP.md](../../../../SETUP.md#test-the-exchange-through-the-passport-api) shows a query through `POST /api/graphql`, before and after consent.
 
-The frontend uses a local mock login and runs without Asgardeo URLs, client IDs,
-or frontend OAuth settings. The Docker build needs no authentication build
-arguments. Both application links send unauthenticated visitors to `/login`.
-The FUDI and OTP steps simulate login; they do not call an identity provider.
+## Tests
 
-The backend separately uses ThunderID client credentials to call OpenNDX. Keep
-its token URL, client credentials, resource and scope configured as shown below.
-
-### Client (`.env` in `client/`)
-```env
-VITE_API_URL=http://localhost:3000/api
-```
-
-### Server (`.env` in `server/`)
-```env
-PORT=3000
-TOKEN_URL=http://localhost:8090/oauth2/token
-CLIENT_ID=passport-app
-CLIENT_SECRET=1234
-TOKEN_RESOURCE=http://api.openndx.local
-TOKEN_SCOPE=getdata
-NDX_GRAPHQL_API_URL=http://localhost:9081/public/graphql
-```
-
-## Application Flow
-
-1. **Home Page** - Landing page with application links
-2. **Login** - Mock FUDI number and OTP steps; saves the demo user in local storage
-3. **Apply** - 8-step application form:
-   - Service Selection
-   - Photograph Upload
-   - Personal Information (auto-filled from NDX)
-   - Contact Information
-   - Dual Citizenship Declaration
-   - Document Upload
-   - Declaration & Signature
-   - Payment Summary
-4. **Payment Gateway** (`/payment`) - Simulated payment by card, QR code or online banking
-5. **Success** - Application confirmation + Verifiable Credentials
-6. **Status** - Track application progress
-
-## API Endpoints
-
-### Backend API Routes
-
-- `GET /api/health` - Health check endpoint
-- `POST /api/graphql` - GraphQL proxy (NDX data retrieval)
-
-### GraphQL Queries
-
-```graphql
-query GetData {
-  personInfo(nic: "FL-4829105736") {
-    name
-    fullName
-    otherNames
-    profession
-    address
-    dateOfBirth
-    sex
-    birthInfo {
-      birthRegistrationNumber
-      district
-      birthPlace
-    }
-  }
-}
-```
-
-## Key Differences from Next.js Version
-
-| Feature | Next.js Version | React + Vite Version |
-|---------|----------------|----------------------|
-| Routing | App Router | React Router v6 |
-| Server | Next.js Server | Express.js |
-| API Routes | `/app/api/` | `/server/src/routes/` |
-| Auth Provider | Built-in | React Context |
-| Build Tool | Next.js | Vite |
-| Dev Server | `next dev` | `vite` + `nodemon` |
-| CORS | Not needed | Handled by Express |
-
-## Contributing
-
-This application is part of the Farajaland OpenNDX initiative for digital government services.
+The app has no tests. `npm run lint` in `client/` runs ESLint; CI doesn't run it.
 
 ## License
 
-ISC
+Apache-2.0, as for the [whole repository](../../../../LICENSE).
+
+## Releasing a New Image
+
+See [Releasing a member image](../../../README.md#releasing-a-member-image).

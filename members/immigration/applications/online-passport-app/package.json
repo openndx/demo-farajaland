@@ -15,7 +15,7 @@
   },
   "keywords": ["passport", "government", "application", "react", "vite", "express"],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "dependencies": {
     "concurrently": "^9.2.1"
   }

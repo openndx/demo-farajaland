@@ -40,7 +40,7 @@ Running the stack needs only Docker, Bash, curl and jq; the images contain every
 
 [SETUP.md](SETUP.md) explains how to start the stack with `./init.sh`, what it starts, and how to stop it.
 
-To try a change to a member service, set its `*_BUILD_LOCAL` setting to `true` in `ndx/.env`. `./init.sh` then builds that service's image from your checkout instead of pulling the published one (see [Member Images](SETUP.md#member-images)).
+To try a change to a member service, set its `*_BUILD_LOCAL` setting to `true` in `ndx/.env`. `./init.sh` then builds that service's image from your checkout instead of pulling the published one (see [the member services' settings](members/README.md#settings)).
 
 ## Running Tests and Checks
 

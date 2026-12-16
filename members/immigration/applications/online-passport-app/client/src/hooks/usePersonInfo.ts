@@ -45,7 +45,7 @@ export interface UsePersonInfoResult {
 }
 
 /**
- * Waits for the "consent_granted" message from the consent portal window
+ * Waits for the "consentGranted" message from the consent portal window
  */
 function waitForConsentGranted(): Promise<void> {
   return new Promise((resolve) => {
@@ -117,7 +117,7 @@ export function usePersonInfo(): UsePersonInfoResult {
               // Open consent portal in a new window
             window.open(consentPortalUrl, '_blank');
 
-            // Wait for the "consent_granted" message from the consent portal window
+            // Wait for the "consentGranted" message from the consent portal window
             await waitForConsentGranted();
 
 

@@ -1,422 +1,170 @@
 # Mock Civil Registry GraphQL Service
 
-This service provides a GraphQL subgraph for birth registration information including person details, parent information, and registration data, queryable by NIC.
+A mock Civil Registry for the Farajaland demo. It answers one GraphQL lookup: `getPersonInfo(nic)` returns a person's birth registration, or `null` if none is registered. The exchange's Orchestration Engine queries it as the provider `civil-registry-v1`, with a token from this service's own token endpoint.
 
 ## Features
 
-- GraphQL API with birth certificate information queries
-- OAuth2.0 Client Credentials Grant with `client_secret_basic` authentication
-- JWT-based access tokens
-- Protected GraphQL endpoint
-- Mock data for testing and development
-- Health check endpoint
-- FastAPI-based with Strawberry GraphQL
-- Apollo Federation support
+- GraphQL API built with FastAPI and Strawberry; the GraphQL IDE is off
+- OAuth 2.0 client credentials: every GraphQL request needs a Bearer token
+- Mock data in `mock_data.json`, re-read when the file changes
+- Health check at `/health`
 
-## Setup and Installation
+## Running
 
-1. Install dependencies:
+With Docker:
+
 ```bash
-pip install -r requirements.txt
+docker build -t farajaland/civil-registry-api:local .
+docker run --rm -p 8080:8080 farajaland/civil-registry-api:local
 ```
 
-2. Run the service:
+With Python 3.11, the image's version:
+
 ```bash
+pip install -r requirements.txt
 python main.py
 ```
 
-The service listens on port 8080 (`http://localhost:8080`). Set `PORT` to use
-another, for example `PORT=8081 python main.py`; the image reads it too
-(`docker run -e PORT=8081 -p 8081:8081 …`). In the Farajaland stack, set
-`CIVIL_REGISTRY_PORT` in `ndx/.env` to publish the service on another host port;
-the Orchestration Engine follows it.
+`python main.py` reloads the service when a file changes. `start.sh` installs the requirements and then runs `main.py`. At startup the service writes its OpenAPI description to `openapi.json` in its working directory.
 
-## API Endpoints
+| Variable | Default | Meaning                          |
+| -------- | ------- | -------------------------------- |
+| `PORT`   | `8080`  | The port the service listens on. |
 
-- **GraphQL Playground**: `http://localhost:8080/graphql` (OAuth2 protected)
-- **Health Check**: `http://localhost:8080/health`
-- **OAuth2 Token**: `http://localhost:8080/oauth/token`
-- **Service Info**: `http://localhost:8080/`
-- **API Documentation**: `http://localhost:8080/docs`
+In the Farajaland stack, `members/run-member-services.sh` runs the published image; see [Member services](../../../README.md).
 
-## Authentication
+## Endpoints
 
-This API uses **OAuth2.0 Client Credentials Grant** with **`client_secret_basic`** authentication. You must obtain an access token before accessing protected endpoints (including the GraphQL API).
+- `POST /oauth/token`: a token for a registered client.
+  - The client ID and secret go in an `Authorization: Basic` header, and `grant_type=client_credentials` in the form body.
+  - Wrong credentials get HTTP 401, `{"detail":"Invalid client credentials"}`.
+  - Another grant type gets HTTP 400.
+- `POST /graphql`: the GraphQL API, with the token in `Authorization: Bearer`.
+  - A request without a token gets HTTP 403, `{"detail":"Not authenticated"}`.
+  - A malformed token, or one issued before the service restarted, gets HTTP 500 ([#94](https://github.com/openndx/demo-farajaland/issues/94)).
+- `GET /health`, `GET /`, `GET /docs`, `GET /redoc` and `GET /openapi.json` need no token. `/docs` and `/redoc` describe the REST endpoints only; the GraphQL schema is below.
 
-### Pre-configured Clients
+## Clients and Tokens
 
-The following test clients are available:
+The service accepts these clients, which `oauth2.py` lists ([#94](https://github.com/openndx/demo-farajaland/issues/94)):
 
-| Client ID | Client Secret |
-|-----------|---------------|
-| `client_app_2` | `secret_key_456` |
-| `test_client` | `test_secret` |
+| Client ID      | Secret           | Used by                                                                                                                          |
+| -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `test_client`  | `test_secret`    | The Orchestration Engine, as `CIVIL_REGISTRY_CLIENT_ID` and `CIVIL_REGISTRY_CLIENT_SECRET` in [`ndx/.env`](../../../../ndx/.env) |
+| `client_app_2` | `secret_key_456` | Nothing in this repository                                                                                                       |
 
-### Getting an Access Token
-
-**Endpoint**: `POST /oauth/token`
-
-**Request** (application/x-www-form-urlencoded):
-```bash
-curl -X POST "http://localhost:8080/oauth/token" \
-  -u "test_client:test_secret" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=client_credentials"
-```
-
-Send the client ID and secret in the Basic authorization header. The form body
-contains only `grant_type`; credentials in the body (`client_secret_post`) are not accepted.
-
-**Response** (the token below is an illustrative placeholder):
-```json
-{
-  "access_token": "demo-access-token",
-  "token_type": "bearer",
-  "expires_in": 3600
-}
-```
-
-**Token Details**:
-- Token Type: JWT
-- Expiration: 60 minutes
-- Usage: Include in Authorization header as `Bearer <token>`
+A token is an HS256 JWT, valid for 60 minutes. The service signs tokens with a key it generates at startup, and keeps the tokens it issued in memory. So a restart invalidates every token.
 
 ## GraphQL Schema
 
-### Types
+The schema, as the service reports it. Strawberry's federation support adds `_service`.
 
 ```graphql
-type PersonData {
-  id: Int!
-  br_no: String!
-  nic: ID!
-  district: String!
-  division: String!
-  birth_date: Date!
-  birth_place: String!
-  name: String!
-  sex: String!
-  are_parents_married: Boolean!
-  is_grandfather_born_in_country: Boolean!
-  father: Father!
-  mother: Mother!
-  date_of_registration: Date!
-  registrar_signature: String!
-  informant: Informant!
-}
+"""Date (isoformat)"""
+scalar Date
 
 type Father {
   name: String!
   nic: String!
-  birth_date: Date!
-  birth_place: String!
+  birthDate: Date!
+  birthPlace: String!
   race: String!
+}
+
+type Informant {
+  signature: String!
+  fullName: String!
+  residence: String!
+  relationshipToBaby: String!
+  nic: String!
 }
 
 type Mother {
   name: String!
   nic: String!
-  birth_date: Date!
-  birth_place: String!
+  birthDate: Date!
+  birthPlace: String!
   race: String!
-  age_at_birth: Int!
+  ageAtBirth: Int!
 }
 
-type Informant {
-  signature: String!
-  full_name: String!
-  residence: String!
-  relationship_to_baby: String!
-  nic: String!
+type PersonData {
+  id: Int!
+  brNo: String!
+  nic: ID!
+  district: String!
+  division: String!
+  birthDate: Date!
+  birthPlace: String!
+  name: String!
+  sex: String!
+  areParentsMarried: Boolean!
+  isGrandfatherBornInCountry: Boolean!
+  father: Father!
+  mother: Mother!
+  dateOfRegistration: Date!
+  registrarSignature: String!
+  informant: Informant!
 }
 
 type Query {
+  _service: _Service!
+
+  """Get person information by NIC"""
   healthCheck: String!
+
+  """Get person information by NIC"""
   getPersonInfo(nic: ID!): PersonData
 }
-```
 
-### Sample GraphQL Queries
+scalar _Any
 
-#### Health Check:
-```graphql
-query {
-  healthCheck
+type _Service {
+  sdl: String!
 }
 ```
 
-**Response**:
-```json
-{
-  "data": {
-    "healthCheck": "Healthy - Authenticated as: test_client"
-  }
-}
-```
+`healthCheck` returns `Healthy - Authenticated as: <client ID>`.
 
-#### Get Person by NIC:
-```graphql
-query GetPerson($nic: ID!) {
-  getPersonInfo(nic: $nic) {
-    id
-    br_no
-    name
-    nic
-    birth_date
-    birth_place
-    sex
-    district
-    division
-    are_parents_married
-    is_grandfather_born_in_country
-    father {
-      name
-      nic
-      birth_date
-      birth_place
-      race
-    }
-    mother {
-      name
-      nic
-      birth_date
-      birth_place
-      race
-      age_at_birth
-    }
-    informant {
-      full_name
-      residence
-      relationship_to_baby
-      nic
-    }
-    date_of_registration
-    registrar_signature
-  }
-}
-```
+## Examples
 
-**Variables**:
-```json
-{
-  "nic": "FL-4829105736"
-}
-```
-
-## Usage Examples
-
-### Complete Example with cURL
+Get a token, then the birth registration of Suresh Fernando:
 
 ```bash
-# Step 1: Get access token
-TOKEN_RESPONSE=$(curl -s -X POST "http://localhost:8080/oauth/token" \
-  -u "test_client:test_secret" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=client_credentials")
+TOKEN=$(curl -sS -u test_client:test_secret -d grant_type=client_credentials \
+  http://localhost:8080/oauth/token | jq -r .access_token)
 
-ACCESS_TOKEN=$(echo $TOKEN_RESPONSE | jq -r '.access_token')
-
-# Step 2: Make GraphQL query
-curl -X POST "http://localhost:8080/graphql" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "{ getPersonInfo(nic: \"FL-4829105736\") { name nic birth_date } }"
-  }'
+curl -sS http://localhost:8080/graphql \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"query": "query($nic: ID!) { getPersonInfo(nic: $nic) { brNo name sex birthDate birthPlace district } }", "variables": {"nic": "FL-4829105736"}}'
 ```
 
-### Python Client Example
-
-```python
-import requests
-
-BASE_URL = "http://localhost:8080"
-CLIENT_ID = "test_client"
-CLIENT_SECRET = "test_secret"
-
-# Step 1: Get access token
-token_response = requests.post(
-    f"{BASE_URL}/oauth/token",
-    auth=(CLIENT_ID, CLIENT_SECRET),
-    data={"grant_type": "client_credentials"}
-)
-access_token = token_response.json()["access_token"]
-
-# Step 2: Make GraphQL query
-headers = {
-    "Authorization": f"Bearer {access_token}",
-    "Content-Type": "application/json"
-}
-
-graphql_query = {
-    "query": """
-    {
-      getPersonInfo(nic: "FL-4829105736") {
-        name
-        nic
-        birth_date
-        birth_place
-        father {
-          name
-          nic
-        }
-        mother {
-          name
-          nic
-        }
-      }
-    }
-    """
-}
-
-response = requests.post(
-    f"{BASE_URL}/graphql",
-    headers=headers,
-    json=graphql_query
-)
-
-print(response.json())
+```json
+{"data": {"getPersonInfo": {"brNo": "BR1995001", "name": "Suresh Fernando", "sex": "Male", "birthDate": "1995-12-01", "birthPlace": "Central General Hospital", "district": "Central"}}}
 ```
 
-### JavaScript/Node.js Client Example
-
-```javascript
-const axios = require('axios');
-
-const BASE_URL = 'http://localhost:8080';
-const CLIENT_ID = 'test_client';
-const CLIENT_SECRET = 'test_secret';
-
-async function queryGraphQL() {
-  // Step 1: Get access token
-  const tokenResponse = await axios.post(
-    `${BASE_URL}/oauth/token`,
-    new URLSearchParams({
-      grant_type: 'client_credentials'
-    }),
-    {
-      auth: { username: CLIENT_ID, password: CLIENT_SECRET },
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'
-      }
-    }
-  );
-
-  const accessToken = tokenResponse.data.access_token;
-
-  // Step 2: Make GraphQL query
-  const response = await axios.post(
-    `${BASE_URL}/graphql`,
-    {
-      query: `
-        {
-          getPersonInfo(nic: "FL-4829105736") {
-            name
-            nic
-            birth_date
-            birth_place
-            father {
-              name
-              nic
-            }
-            mother {
-              name
-              nic
-            }
-          }
-        }
-      `
-    },
-    {
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      }
-    }
-  );
-
-  console.log(response.data);
-}
-
-queryGraphQL();
-```
+A NIC with no registration returns `{"data": {"getPersonInfo": null}}`.
 
 ## Mock Data
 
-The service includes sample birth certificate data for the following NICs
-(`FL-` and 10 digits):
-- `FL-4829105736` - Suresh Fernando (Central)
-- `FL-6081734925` - Gomesh Fernando (Northern)
-- `FL-2954817360` - Naresh Fernando (Southern)
-- `FL-7316048259` - Ramesh Fernando (Eastern)
-- `FL-3647209158` - Dinesh Fernando (Western)
-- `FL-9172563804` - Mahesh Fernando (Harbor)
+`mock_data.json` lists each birth registration under `birth`. These are the sample people, whom the Identity Registry's mock data also holds:
 
-## Federation Support
+| NIC             | Name            | District |
+| --------------- | --------------- | -------- |
+| `FL-4829105736` | Suresh Fernando | Central  |
+| `FL-6081734925` | Gomesh Fernando | Northern |
+| `FL-2954817360` | Naresh Fernando | Southern |
+| `FL-7316048259` | Ramesh Fernando | Eastern  |
+| `FL-3647209158` | Dinesh Fernando | Western  |
+| `FL-9172563804` | Mahesh Fernando | Harbor   |
 
-This service is designed to work as a subgraph in an Apollo federated GraphQL setup, providing birth registration data that can be composed with other services.
+The service reads the file again when its modification time changes, so edits take effect without a restart. If an edited file can't be loaded, the service keeps serving the last data it loaded.
 
-## Security Notes
+## Tests
 
-**IMPORTANT**: This is a mock service for development and testing.
-
-For production use, ensure you:
-1. Replace the randomly generated `SECRET_KEY` with a strong, persistent secret stored securely
-2. Store client credentials in a secure database, not in-memory
-3. Use HTTPS for all API communication
-4. Implement rate limiting on the token endpoint
-5. Never expose client secrets in client-side code or version control
-6. Store access tokens securely on the client side
-7. Implement proper token refresh mechanisms
-8. Add comprehensive logging and monitoring
-
-## Adding New Clients
-
-To add new OAuth2 clients, edit the `REGISTERED_CLIENTS` dictionary in `oauth2.py`:
-
-```python
-REGISTERED_CLIENTS: Dict[str, str] = {
-    "client_app_1": "secret_key_123",
-    "client_app_2": "secret_key_456",
-    "test_client": "test_secret",
-    "your_new_client": "your_secure_secret",  # Add here
-}
-```
-
-## Troubleshooting
-
-### "Invalid client credentials" error
-- Verify your `client_id` and `client_secret` are correct
-- Check that the client is registered in `REGISTERED_CLIENTS` in `oauth2.py`
-
-### "Token has expired" error
-- Request a new token using the `/oauth/token` endpoint
-- Tokens expire after 60 minutes
-
-### "Could not validate credentials" error
-- Ensure the token is included in the Authorization header
-- Verify the token format: `Authorization: Bearer <token>`
-- Check that the token hasn't expired
-
-### GraphQL endpoint returns 401
-- The GraphQL endpoint requires OAuth2 authentication
-- Obtain a token first, then include it in the Authorization header
+The service has no tests. CI checks that `mock_data.json` loads (`.github/workflows/ci.yml`).
 
 ## Releasing a New Image
 
-Images are built for `linux/amd64` and `linux/arm64` and published to GHCR by
-`.github/workflows/release-images.yml`. To release, push a tag named after the image:
-
-```bash
-git tag civil-registry-api/v0.4.0
-git push origin civil-registry-api/v0.4.0
-```
-
-This publishes `ghcr.io/openndx/civil-registry-api:v0.4.0`. The workflow can also
-be run manually from the Actions tab. After releasing, update
-`CIVIL_REGISTRY_IMAGE` in `ndx/.env` and its default in
-`members/run-member-services.sh`, or override it for a single run:
-
-```bash
-CIVIL_REGISTRY_IMAGE=ghcr.io/openndx/civil-registry-api:v0.4.0 ./members/run-member-services.sh civil-registry
-```
+See [Releasing a member image](../../../README.md#releasing-a-member-image).

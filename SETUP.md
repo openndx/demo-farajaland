@@ -575,54 +575,9 @@ readiness check.
 
 ## Member Images
 
-`members/run-member-services.sh` (started by `./init.sh`) runs these images,
-published for `linux/amd64` and `linux/arm64` by
-`.github/workflows/release-images.yml`, unless a service is set to build
-locally (below):
-
-| Service | Image | Source |
-|---|---|---|
-| Identity Registry API | `ghcr.io/openndx/identity-registry-api:v0.2.0` | `members/identity-registry/data-sources/identity-registry-api` |
-| Identity Registry Adapter | `ghcr.io/openndx/identity-registry-adapter:v0.1.0` | `members/identity-registry/data-sources/identity-registry-adapter` |
-| Civil Registry API | `ghcr.io/openndx/civil-registry-api:v0.3.0` | `members/civil-registry/data-sources/civil-registry-api` |
-| Passport app | `ghcr.io/openndx/online-passport-app:v0.2.0` | `members/immigration/applications/online-passport-app` |
-
-The mock data and the Identity Registry API's `Config.toml` are mounted from
-this checkout, so editing them needs no new image.
-
-Choose per service in the "Member services" section of `ndx/.env`:
-
-```bash
-IDENTITY_REGISTRY_BUILD_LOCAL=false          # false: pull the published image
-IDENTITY_REGISTRY_ADAPTER_BUILD_LOCAL=false  # true: build it from this checkout
-CIVIL_REGISTRY_BUILD_LOCAL=false
-PASSPORT_APP_BUILD_LOCAL=false
-```
-
-- **Build from this checkout**: set a service's `*_BUILD_LOCAL` to `true`, for
-  example while changing it. The image is built on every start and tagged
-  `farajaland/<name>:local`, so it never replaces the published image on your
-  machine. `./members/run-member-services.sh build-run` builds and runs all
-  four. Docker compiles the Ballerina services, so no local Ballerina is needed.
-- **Use another published image**: change `IDENTITY_REGISTRY_IMAGE`,
-  `IDENTITY_REGISTRY_ADAPTER_IMAGE`, `CIVIL_REGISTRY_IMAGE` or
-  `PASSPORT_APP_IMAGE` in the same section.
-- **Use other host ports**: change `IDENTITY_REGISTRY_PORT` (default `9090`),
-  `IDENTITY_REGISTRY_ADAPTER_PORT` (`9091`), `CIVIL_REGISTRY_PORT` (`8080`) or
-  `PASSPORT_APP_PORT` (`3000`) in the same section. Each container keeps its own
-  port; only the host side changes. Docker Compose builds the Orchestration
-  Engine's provider URLs from the same settings, so restart with `./init.sh`
-  after changing one. A value that isn't a port number stops the script with an
-  error.
-- A variable set in your shell overrides `ndx/.env` for one run, e.g.
-  `PASSPORT_APP_BUILD_LOCAL=true ./init.sh`. Any value other than `true` or
-  `false` stops the script with an error.
-- **Release a new version**: push a tag named `<image>/v<version>`, for example
-  `git tag identity-registry-adapter/v0.2.0 && git push origin
-  identity-registry-adapter/v0.2.0`, or run *Release member images* from the
-  Actions tab. Push each tag separately: GitHub starts no workflows for a push
-  of more than three tags. Then update the image in `ndx/.env` and the
-  default in `members/run-member-services.sh`.
+The member services run from published images, or from images built from this
+checkout. [members/README.md](members/README.md) lists the images and their
+settings in `ndx/.env`, and explains how to release a new version.
 
 ## Database Migrations
 

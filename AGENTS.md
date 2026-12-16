@@ -58,7 +58,7 @@ A consumer app sends a GraphQL query to the API gateway, which passes it to the 
 
 - **Titles.** Commit and PR titles are conventional commits, with `!` for breaking changes, e.g. `feat: add the Vehicle Registry API`. A scope, when used, names the area the change affects; a repo-wide change leaves it out. PR bodies use `.github/pull_request_template.md` with every section kept.
 - **Branches.** Branches are `<type>/<issue#>-<slug>`. Maintainers push branches to this repository; others work on forks. PRs target `main`, which accepts squash merges only.
-- **Releasing a member image.** Push a tag named `<image>/vX.Y.Z`, one tag per push, then update the image in `ndx/.env` and the default in `members/run-member-services.sh` (see [SETUP.md](SETUP.md#member-images)).
+- **Releasing a member image.** Push a tag named `<image>/vX.Y.Z`, one tag per push, then update the image in `ndx/.env` and the default in `members/run-member-services.sh` (see [Releasing a member image](members/README.md#releasing-a-member-image)).
 - **Docs, specs and comments** follow these rules, which `CONTRIBUTING.md` also lists under Writing Documentation; change both together:
   - Describe the code exactly as it is now: what it does and why. Check each statement against the code; where the code is wrong, file an issue rather than documenting the intended behaviour as if it shipped.
   - Leave out history (what it used to do, what was removed or renamed, which PR changed it) and time words such as "currently", "new" and "no longer". Commit messages and PRs keep the history.
