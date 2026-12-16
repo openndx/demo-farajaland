@@ -859,10 +859,61 @@ Layer 4: Data Source (authentication, authorization)
 - Waits for the API gateway, which loads its routes from files
 - Starts member services
 
-**Components**:
-- All services run on localhost
-- PostgreSQL for persistence
-- WSO2 API Platform gateway
+**Components and ports**: of the exchange's services, only the API gateway's
+ports are open to the network. The Consent Portal, ThunderID, the audit service
+and the gateway controller have ports on this machine only, and the rest have
+none. The diagram shows the default ports from `ndx/.env`.
+[Production Mapping](SETUP.md#production-mapping) lists what each port maps to
+in production, and [Routes](SETUP.md#routes) lists the gateway's routes.
+
+```mermaid
+flowchart TD
+    accDescr: A consumer app and the citizen's browser reach the exchange through the API gateway, whose ports are open on every network interface. The gateway sends POST /public/graphql to the Orchestration Engine, the consent API to the Consent Engine, and token requests to ThunderID. The browser also opens the Consent Portal and signs in at ThunderID. Their ports, the gateway controller's and the audit service's are open to this machine only. The Orchestration Engine, the Consent Engine, the Policy Decision Point and PostgreSQL have no host port. The Orchestration Engine calls the data providers, which run outside the stack.
+
+    subgraph callers["Callers"]
+        passport["Passport app<br/>(a consumer app)"]
+        browser["Citizen's browser"]
+    end
+
+    subgraph stack["Exchange: ndx/compose.yml"]
+        gateway["API gateway runtime<br/>on every interface:<br/>:9081 HTTP<br/>:9443 HTTPS<br/>(when enabled)"]
+        controller["Gateway controller<br/>127.0.0.1:9180, read-only"]
+        portal["Consent Portal<br/>127.0.0.1:5173"]
+        thunderid["ThunderID<br/>127.0.0.1:8090"]
+        audit["Audit service<br/>127.0.0.1:3001"]
+        subgraph internal["No host port"]
+            oe["Orchestration Engine"]
+            ce["Consent Engine"]
+            pdp["Policy Decision Point"]
+            pg[("PostgreSQL")]
+        end
+    end
+
+    providers["Data providers<br/>Identity Registry,<br/>Civil Registry"]
+
+    passport -.->|"POST /oauth2/token"| gateway
+    passport -->|"POST /public/graphql"| gateway
+    browser -->|"GET, PUT<br/>/api/v1/consents"| gateway
+    browser -->|"opens"| portal
+    browser -.->|"signs in"| thunderid
+    gateway -->|"gets its routes"| controller
+    gateway -.->|"POST /oauth2/token,<br/>signing keys"| thunderid
+    gateway -->|"POST /public/graphql"| oe
+    oe -->|"field decisions"| pdp
+    oe -->|"consent check"| ce
+    gateway -->|"GET, PUT<br/>/api/v1/consents"| ce
+    oe -.->|"audit records"| audit
+    oe -->|"sub-queries"| providers
+    pdp --> pg
+    ce --> pg
+    audit --> pg
+    pg ~~~ providers
+
+    classDef accent fill:#0f172a,color:#ffffff,stroke:#64748b,stroke-width:2px
+    classDef exchange stroke:#2563eb,stroke-width:2px
+    class gateway,controller accent
+    class oe,ce,pdp,portal exchange
+```
 
 ---
 
