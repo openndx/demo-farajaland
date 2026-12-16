@@ -65,8 +65,8 @@ The following are only required if you want to run and modify the data source se
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/openndx/openndx-farajaland.git
-cd openndx-farajaland
+git clone https://github.com/openndx/demo-farajaland.git
+cd demo-farajaland
 ```
 
 ### 2. Hostname Resolution (No Action Needed)
@@ -913,7 +913,7 @@ If you encounter issues not covered in this guide:
 
 1. Check the [main README](README.md) for additional documentation
 2. Review service logs: `docker compose logs <service-name>`
-3. Open an issue on [GitHub Issues](https://github.com/openndx/openndx-farajaland/issues)
+3. Open an issue on [GitHub Issues](https://github.com/openndx/demo-farajaland/issues)
 
 ## Configuration Files
 

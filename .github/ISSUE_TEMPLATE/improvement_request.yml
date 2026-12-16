@@ -1,5 +1,5 @@
 name: "🚀 Improvement Request"
-description: "Create new issue in openndx/openndx-farajaland: 🚀 Improvement Request"
+description: "Create new issue in openndx/demo-farajaland: 🚀 Improvement Request"
 labels: ["Type/Improvement"]
 body:
   - type: textarea
