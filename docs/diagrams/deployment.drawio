@@ -25,10 +25,10 @@
         <mxCell id="browsers" value="on this machine" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#475569;fontSize=13;align=center;verticalAlign=top;" vertex="1" parent="browser">
           <mxGeometry x="0" y="38" width="240" height="21" as="geometry" />
         </mxCell>
-        <mxCell id="runtime" value="API gateway runtime" style="rounded=1;arcSize=10;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fillColor=#0f172a;strokeColor=#64748b;strokeWidth=2;fontColor=#ffffff;fontSize=16;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
+        <mxCell id="runtime" value="API gateway runtime" style="rounded=1;arcSize=10;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=2;fontColor=#78350f;fontSize=16;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
           <mxGeometry x="100" y="170" width="410" height="86" as="geometry" />
         </mxCell>
-        <mxCell id="runtimes" value="9081 HTTP; 9443 HTTPS when enabled&#10;checks tokens, CORS and rate limits" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#bfdbfe;fontSize=13;align=center;verticalAlign=top;" vertex="1" parent="runtime">
+        <mxCell id="runtimes" value="9081 HTTP; 9443 HTTPS when enabled&#10;checks tokens, CORS and rate limits" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#b45309;fontSize=13;align=center;verticalAlign=top;" vertex="1" parent="runtime">
           <mxGeometry x="0" y="38" width="410" height="38" as="geometry" />
         </mxCell>
         <mxCell id="thunderid" value="ThunderID" style="rounded=1;arcSize=10;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#1e293b;fontSize=16;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
@@ -37,10 +37,10 @@
         <mxCell id="thunderids" value="127.0.0.1:8090&#10;sign-in, tokens, signing keys" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#475569;fontSize=13;align=center;verticalAlign=top;" vertex="1" parent="thunderid">
           <mxGeometry x="0" y="38" width="260" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="controller" value="API gateway controller" style="rounded=1;arcSize=10;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fillColor=#0f172a;strokeColor=#64748b;strokeWidth=2;fontColor=#ffffff;fontSize=16;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
+        <mxCell id="controller" value="API gateway controller" style="rounded=1;arcSize=10;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=2;fontColor=#78350f;fontSize=16;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
           <mxGeometry x="705" y="285" width="260" height="86" as="geometry" />
         </mxCell>
-        <mxCell id="controllers" value="127.0.0.1:9180, read-only API&#10;routes from ndx/config/gateway/apis/" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#bfdbfe;fontSize=13;align=center;verticalAlign=top;" vertex="1" parent="controller">
+        <mxCell id="controllers" value="127.0.0.1:9180, read-only API&#10;routes from ndx/config/gateway/apis/" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#b45309;fontSize=13;align=center;verticalAlign=top;" vertex="1" parent="controller">
           <mxGeometry x="0" y="38" width="260" height="38" as="geometry" />
         </mxCell>
         <mxCell id="audit" value="Audit service" style="rounded=1;arcSize=10;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#1e293b;fontSize=16;fontStyle=1;verticalAlign=top;spacingTop=10;" vertex="1" parent="1">
@@ -175,29 +175,35 @@
         <mxCell id="l1t" value="Data exchange" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#334155;fontSize=13;fontStyle=0;align=left;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="50" y="1050" width="103" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="l2" style="rounded=1;arcSize=20;html=0;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="l5" style="rounded=1;arcSize=20;html=0;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="189" y="1051" width="34" height="16" as="geometry" />
         </mxCell>
+        <mxCell id="l5t" value="API gateway" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#334155;fontSize=13;fontStyle=0;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="229" y="1050" width="80" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" style="rounded=1;arcSize=20;html=0;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="360" y="1051" width="34" height="16" as="geometry" />
+        </mxCell>
         <mxCell id="l2t" value="Other systems and people" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#334155;fontSize=13;fontStyle=0;align=left;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="229" y="1050" width="183" height="18" as="geometry" />
+          <mxGeometry x="400" y="1050" width="183" height="18" as="geometry" />
         </mxCell>
         <mxCell id="l3" style="endArrow=block;endFill=1;html=0;strokeColor=#475569;strokeWidth=2;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="450" y="1059" as="sourcePoint" />
-            <mxPoint x="484" y="1059" as="targetPoint" />
+            <mxPoint x="620" y="1059" as="sourcePoint" />
+            <mxPoint x="654" y="1059" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="l3t" value="Request" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#334155;fontSize=13;fontStyle=0;align=left;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="490" y="1050" width="59" height="18" as="geometry" />
+          <mxGeometry x="660" y="1050" width="59" height="18" as="geometry" />
         </mxCell>
         <mxCell id="l4" style="endArrow=block;endFill=1;html=0;strokeColor=#64748b;strokeWidth=1.5;dashed=1;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="585" y="1059" as="sourcePoint" />
-            <mxPoint x="619" y="1059" as="targetPoint" />
+            <mxPoint x="755" y="1059" as="sourcePoint" />
+            <mxPoint x="789" y="1059" as="targetPoint" />
           </mxGeometry>
         </mxCell>
         <mxCell id="l4t" value="Identity or audit" style="text;html=0;fontFamily=Inter, Helvetica, Arial, sans-serif;fontColor=#334155;fontSize=13;fontStyle=0;align=left;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="625" y="1050" width="132" height="18" as="geometry" />
+          <mxGeometry x="795" y="1050" width="132" height="18" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
