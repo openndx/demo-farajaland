@@ -4,7 +4,7 @@
 
 Farajaland is a demo of [OpenNDX](https://github.com/openndx/openndx), an open-source data exchange platform by Lanka Software Foundation, deployed for a fictional country.
 
-- **What runs.** The exchange runs in Docker Compose, with three member organizations that hold data and one that uses it: an online passport application that fills itself in with a citizen's details, once the citizen consents.
+- **What runs.** The exchange runs in Docker Compose. It serves data from two member organizations, the Identity Registry and the Civil Registry, to a third, the Immigration Department, whose online passport application fills itself in with a citizen's details once the citizen consents. A fourth member, the Vehicle Registry, isn't connected to the exchange.
 - **Demo data.** All the data is fictional, and the secrets in [`ndx/.env`](ndx/.env) are local demo values.
 - **Version.** [`ndx/compose.yml`](ndx/compose.yml) pins the OpenNDX version the stack runs.
 

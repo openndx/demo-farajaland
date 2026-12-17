@@ -60,7 +60,7 @@ The username and password are the demo citizen's, for the Consent Portal. The pa
 
 ## Settings
 
-Every setting is in [`ndx/.env`](../ndx/.env), whose comments describe each one. Docker Compose, `init.sh` and `members/run-member-services.sh` all read it, so a setting changed there, such as a secret or a member service's port, reaches every service. A variable set in your shell overrides `ndx/.env` for one run.
+Every setting is in [`ndx/.env`](../ndx/.env), whose comments describe each one. Docker Compose, `init.sh` and `members/run-member-services.sh` all read it, so a setting changed there, such as a secret or a member service's port, reaches every service that uses it. ThunderID's address is the exception: `IDP_PORT` and `IDP_BASE_URL` alone don't move ThunderID ([ThunderID](../ndx/config/thunderid/README.md#how-it-runs)). A variable set in your shell overrides `ndx/.env` for one run.
 
 These READMEs describe their part's settings:
 
@@ -83,7 +83,7 @@ Press Ctrl+C where `init.sh` runs. It stops the member services, then the exchan
 `CLEAN_START` decides what happens to the data:
 
 - With `CLEAN_START=true`, the default, `init.sh` stops the exchange with `docker compose down -v`, which removes the volumes: the databases, ThunderID's users and keys, and the consents and audit records.
-- With any other value, it runs `docker compose down` and keeps them.
+- With any other value that isn't empty, it runs `docker compose down` and keeps them. An empty value counts as `true`.
 
 `init.sh` reads `CLEAN_START` from the shell only, not from `ndx/.env`. It cleans up the same way however it stops, including after an error. To keep the data between runs:
 
@@ -100,7 +100,7 @@ To stop the stack without `init.sh`, from the repository root:
 
 ## Upgrade
 
-To run a checkout that pins other OpenNDX images, start again from empty volumes:
+To run a checkout that pins other OpenNDX images, first stop `init.sh` if it runs; otherwise its cleanup runs against the new stack when it stops. Then start again from empty volumes:
 
 ```bash
 (cd ndx && docker compose down -v && docker compose pull)
@@ -111,9 +111,11 @@ Then sign out of the Consent Portal, or use a private browser window: removing t
 
 ## Troubleshooting
 
-- **A port is in use.** `lsof -i :<port>` shows which process holds it. Change that port's setting in `ndx/.env`, where it has one.
-- **`ThunderID health check failed after 30 attempts`.** Read ThunderID's logs with `docker compose -f ndx/compose.yml logs thunderid thunderid-setup thunderid-db-init`. `thunderid-db-init` and `thunderid-setup` run once and exit, and both must exit with code 0. ThunderID may need more memory than Docker has.
-- **`API gateway is not ready after 30 attempts`.** Read `docker compose -f ndx/compose.yml logs gateway-controller api-gateway`. An invalid route file, or HTTPS without its certificate, stops the gateway ([API gateway](../ndx/config/gateway/README.md)).
+When `init.sh` stops at one of its readiness checks, its cleanup removes the containers, and their logs with them. So read the logs from another terminal while `init.sh` still waits; the command `init.sh` prints when it gives up finds no containers by then ([#94](https://github.com/openndx/demo-farajaland/issues/94)).
+
+- **A port is in use.** `lsof -i :<port>` shows which process holds it. Change that port's setting in `ndx/.env`, where it has one; `IDP_PORT` alone doesn't move ThunderID's port, 8090 ([ThunderID](../ndx/config/thunderid/README.md#how-it-runs)).
+- **`ThunderID health check failed after 30 attempts`.** Read ThunderID's logs, while `init.sh` waits, with `docker compose -f ndx/compose.yml logs thunderid thunderid-setup thunderid-db-init`. `thunderid-db-init` and `thunderid-setup` run once and exit, and both must exit with code 0. ThunderID may need more memory than Docker has.
+- **`API gateway is not ready after 30 attempts`.** Read the gateway's logs, while `init.sh` waits, with `docker compose -f ndx/compose.yml logs gateway-controller api-gateway`. An invalid route file, or HTTPS without its certificate, stops the gateway ([API gateway](../ndx/config/gateway/README.md)).
 - **`PDP_NOT_ALLOWED` ("Access expired").** The demo grants have expired; [migrations](../ndx/migrations/README.md#demo-field-policies-and-grants) explains how to start over.
 - **The Consent Portal doesn't open.** Allow pop-ups from <http://localhost:3000> in the browser.
 

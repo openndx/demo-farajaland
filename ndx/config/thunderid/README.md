@@ -1,6 +1,6 @@
 # ThunderID
 
-ThunderID is the stack's identity provider, and it issues every token in the exchange. Citizens sign in to it from the Consent Portal, and consumer apps get their client credentials tokens from its token endpoint, through the [API gateway](../gateway/README.md). This folder holds its configuration, the resources it creates when it starts, and the ones `init.sh` adds once the stack is up.
+ThunderID is the stack's identity provider: it issues every token that the gateway and OpenNDX check. Citizens sign in to it from the Consent Portal, and consumer apps get their client credentials tokens from its token endpoint, through the [API gateway](../gateway/README.md). This folder holds its configuration, the resources it creates when it starts, and the ones `init.sh` adds once the stack is up.
 
 ## How It Runs
 
