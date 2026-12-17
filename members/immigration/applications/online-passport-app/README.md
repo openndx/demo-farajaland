@@ -37,15 +37,17 @@ The other screens don't call the exchange:
 
 In the Farajaland stack, `members/run-member-services.sh` runs the published image with the settings below; see [Member services](../../../README.md).
 
-With Docker, from this folder:
+With Docker, from this folder, while the stack runs, with the settings from `ndx/.env`:
 
 ```bash
+set -a; . ../../../../ndx/.env; set +a
 docker build -t farajaland/online-passport-app:local .
 docker run --rm -p 3000:3000 \
   --add-host=host.docker.internal:host-gateway \
-  -e TOKEN_URL=http://host.docker.internal:9081/oauth2/token \
-  -e NDX_GRAPHQL_API_URL=http://host.docker.internal:9081/public/graphql \
-  -e CLIENT_ID=passport-app -e CLIENT_SECRET=<the secret> \
+  -e "TOKEN_URL=http://host.docker.internal:${GATEWAY_PORT}/oauth2/token" \
+  -e "NDX_GRAPHQL_API_URL=http://host.docker.internal:${GATEWAY_PORT}/public/graphql" \
+  -e "TOKEN_RESOURCE=${OE_AUDIENCE}" \
+  -e CLIENT_ID=passport-app -e "CLIENT_SECRET=${PASSPORT_CLIENT_SECRET}" \
   farajaland/online-passport-app:local
 ```
 

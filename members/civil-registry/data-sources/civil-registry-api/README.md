@@ -15,8 +15,12 @@ With Docker:
 
 ```bash
 docker build -t farajaland/civil-registry-api:local .
-docker run --rm -p 8080:8080 farajaland/civil-registry-api:local
+docker run --rm -p 8080:8080 \
+  -v "$PWD/mock_data.json:/app/mock_data.json:ro" \
+  farajaland/civil-registry-api:local
 ```
+
+The image contains a copy of `mock_data.json`; mounting this folder's copy over it lets edits reach the running service.
 
 With Python 3.11, the image's version:
 
@@ -41,6 +45,7 @@ In the Farajaland stack, `members/run-member-services.sh` runs the published ima
   - Another grant type gets HTTP 400.
 - `POST /graphql`: the GraphQL API, with the token in `Authorization: Bearer`.
   - A request without a token gets HTTP 403, `{"detail":"Not authenticated"}`.
+  - An expired token gets HTTP 401, `{"detail":"Token has expired"}`.
   - A malformed token, or one issued before the service restarted, gets HTTP 500 ([#94](https://github.com/openndx/demo-farajaland/issues/94)).
 - `GET /health`, `GET /`, `GET /docs`, `GET /redoc` and `GET /openapi.json` need no token. `/docs` and `/redoc` describe the REST endpoints only; the GraphQL schema is below.
 
@@ -159,7 +164,7 @@ A NIC with no registration returns `{"data": {"getPersonInfo": null}}`.
 | `FL-3647209158` | Dinesh Fernando | Western  |
 | `FL-9172563804` | Mahesh Fernando | Harbor   |
 
-The service reads the file again when its modification time changes, so edits take effect without a restart. If an edited file can't be loaded, the service keeps serving the last data it loaded.
+The service reads the file again when its modification time is later than at its last load, so edits take effect without a restart. A copy restored with an older modification time isn't read until the service restarts. If an edited file can't be loaded, the service keeps serving the last data it loaded.
 
 ## Tests
 
