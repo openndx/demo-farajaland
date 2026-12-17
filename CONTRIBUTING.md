@@ -32,9 +32,14 @@ The bot matches each commit to a GitHub account by its author email. If the bot 
 | [Python](https://www.python.org/downloads/)                          | 3.11, the version in the Civil and Vehicle Registry APIs' Dockerfiles                                              | The Civil Registry API and the Vehicle Registry API, outside Docker |
 | [Ballerina](https://ballerina.io/downloads/)                         | The distribution set in each `Ballerina.toml`                                                                      | The Identity Registry API and its adapter, outside Docker           |
 | [Node.js](https://nodejs.org/en) and npm                             | 20.19 or later, or 22.12 or later, as [Vite](https://vite.dev/guide/#scaffolding-your-first-vite-project) requires | The online passport app, outside Docker                             |
-| [draw.io desktop](https://github.com/jgraph/drawio-desktop/releases) | Any recent version                                                                                                 | `scripts/diagrams.sh export`, which exports the diagrams            |
+| GNU Make                                                             | Any recent version                                                                                                 | The `make` commands below                                           |
+| [draw.io desktop](https://github.com/jgraph/drawio-desktop/releases) | Any recent version                                                                                                 | `make diagrams`, which exports the diagrams                         |
 
-Running the stack needs only Docker, Bash, curl and jq; the images contain everything else.
+Running the stack needs only Docker, Bash, curl and jq; the images contain everything else. The docs checks also need Node.js, for markdownlint and Prettier through `npx`, and Docker, for lychee and Vale.
+
+## Setting Up
+
+Run `make setup` once. It sets `core.hooksPath` to `.githooks`, so the pre-commit hook runs markdownlint on the Markdown files you stage, with the rules in `.markdownlint-cli2.jsonc`. Skip it for one commit with `SKIP_MDLINT=1`, or skip every hook with `git commit --no-verify`. `make help` lists every `make` command.
 
 ## Running the Stack
 
@@ -55,7 +60,7 @@ Each member's tests run in its folder, as [CI](.github/workflows/ci.yml) runs th
 Before you push, also run the checks that match your change:
 
 - `docker compose -f ndx/compose.yml config --quiet` when you change `ndx/compose.yml` or `ndx/.env`.
-- `scripts/diagrams.sh check` when you change a diagram.
+- `make docs-check` when you change a Markdown file or a diagram. It runs markdownlint, the lychee link check, Vale and the diagram check, as CI does. `make mdlint-fix` fixes most markdownlint findings, and aligns the tables with Prettier.
 
 ## Making Changes
 
@@ -115,8 +120,8 @@ Draw a diagram in Mermaid, in a ` ```mermaid ` block. GitHub renders it, and it 
 
 Draw a diagram in draw.io only when Mermaid can't lay it out legibly, such as the [deployment diagram](docs/diagrams/deployment.drawio):
 
-- **Files.** Keep its source, a `.drawio` file, in `docs/diagrams/`, and show the `.svg` that `scripts/diagrams.sh export` writes next to it.
-  - Edit the `.drawio` file in draw.io or its VS Code extension, then run `scripts/diagrams.sh export` and commit both files.
+- **Files.** Keep its source, a `.drawio` file, in `docs/diagrams/`, and show the `.svg` that `make diagrams` writes next to it.
+  - Edit the `.drawio` file in draw.io or its VS Code extension, then run `make diagrams` and commit both files.
   - The export needs the draw.io desktop app; if `drawio` isn't on your `PATH`, set `DRAWIO` to its command.
   - The Diagram Check in CI fails when an `.svg` is out of date.
 - **Style.**
@@ -207,6 +212,8 @@ When you open the pull request:
   - the gateway starts from `ndx/compose.yml` and loads every route.
 - **Identity Registry Adapter tests**, **Civil Registry mock data loads** and **Vehicle Registry tests:** the commands in [Running Tests and Checks](#running-tests-and-checks).
 - **Build:** each member image and the `migrate` image builds from its Dockerfile, without being pushed.
+
+The [Docs CI](.github/workflows/docs-ci.yml) workflow runs `make mdlint`, `make linkcheck` and `make prose` when a pull request changes a Markdown file or a docs check setting, or deletes or renames any file. The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/Farajaland/accept.txt`](.github/styles/config/vocabularies/Farajaland/accept.txt).
 
 CodeRabbit, an automated reviewer, comments on pull requests, with its settings in [`.coderabbit.yaml`](.coderabbit.yaml). CLA Assistant, rather than a workflow, reports the `license/cla` check.
 

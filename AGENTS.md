@@ -11,8 +11,11 @@ The stack runs in Docker, so it has no build step. These commands start it, chec
 CLEAN_START=false ./init.sh                        # the same, but keep the volumes when it stops
 ./members/run-member-services.sh help              # start, build, stop or check the member services on their own
 docker compose -f ndx/compose.yml config --quiet   # check the Compose file, as CI does
-scripts/diagrams.sh export                         # export each .drawio diagram whose .svg is out of date (needs the draw.io desktop app)
-scripts/diagrams.sh check                          # fail if a diagram's .svg is out of date, as CI does
+make setup                                         # install the git hook, which lints the staged Markdown
+make docs-check                                    # markdownlint, lychee, Vale and the diagram check (lychee and Vale need Docker)
+make mdlint-fix                                    # fix the Markdown lint findings and align the tables
+make diagrams                                      # export each .drawio diagram whose .svg is out of date (needs the draw.io desktop app)
+make help                                          # every make target
 ```
 
 - **Settings.** `init.sh` and `members/run-member-services.sh` read their settings from `ndx/.env`, and a variable set in the shell overrides it for one run.
@@ -22,6 +25,7 @@ scripts/diagrams.sh check                          # fail if a diagram's .svg is
   - **Vehicle Registry API:** `pip install -r requirements-dev.txt && pytest`.
   - **Civil Registry API:** CI only checks that `mock_data.json` loads.
 - **What else CI checks:**
+  - the Markdown, with markdownlint, lychee and Vale (Docs CI, advisory for Vale), when a pull request changes a doc or deletes a file;
   - the shell scripts, with ShellCheck;
   - which variables the gateway's route files read, and that the gateway loads those files;
   - that each diagram's `.svg` is up to date;
@@ -79,7 +83,7 @@ A consumer app sends a GraphQL query to the API gateway, which passes it to the 
     - labels and line styles that say everything the colours do;
     - an `accDescr:` line.
 
-    Use draw.io only where Mermaid can't lay a diagram out legibly, such as the deployment diagram. Keep the `.drawio` source in `docs/diagrams/`, show the `.svg` that `scripts/diagrams.sh export` writes next to it, and commit both; CI fails on an out-of-date `.svg`. Show only what exists today.
+    Use draw.io only where Mermaid can't lay a diagram out legibly, such as the deployment diagram. Keep the `.drawio` source in `docs/diagrams/`, show the `.svg` that `make diagrams` writes next to it, and commit both; CI fails on an out-of-date `.svg`. Show only what exists today.
 - **Code, configuration and tests** follow these rules, which `CONTRIBUTING.md` also lists under Code Rules; change both together:
   - Fix the root cause, not the symptom: no special case, retry or sleep that hides a problem, and no ignored error. If the cause can't be fixed in the same PR, file an issue and link it.
   - No hacks: no commented-out or dead code, copied logic, magic values or global mutable state. A disabled check or skipped test carries a comment saying why.

@@ -95,6 +95,11 @@ reviews:
           describes, such as a setting in ndx/.env or its default, a port, a
           route, a command or a script's output, without updating that doc. Name
           the doc and the statement that is now wrong.
+  tools:
+    # CI runs these checks already.
+    markdownlint: { enabled: false }   # Docs CI
+    vale: { enabled: false }           # Docs CI
+    shellcheck: { enabled: false }     # ci.yml
 
 knowledge_base:
   code_guidelines:

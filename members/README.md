@@ -42,7 +42,7 @@ The script reads its settings from the environment, then from [`ndx/.env`](../nd
   - `true` builds that service's image from this checkout, tagged `farajaland/<name>:local`, on every start. Docker compiles the Ballerina services, so no local Ballerina is needed.
   - `false` pulls the published image.
   - Any other value stops the script with an error.
-- **`*_IMAGE`** is the published image to pull. The tags it pins are the services' versions. If the pull fails, the script runs the copy of that image already in Docker's image cache. If there is no copy, it stops with an error, and suggests setting `*_BUILD_LOCAL` to `true`.
+- **`*_IMAGE`** is the published image to pull. The tags it pins are the services' versions. If the pull fails, the script runs the copy of that image already in the local image cache. If there is no copy, it stops with an error, and suggests setting `*_BUILD_LOCAL` to `true`.
 - **`*_PORT`** is the service's host port; the container keeps its own port.
   - A value that isn't a port number stops the script with an error.
   - The Orchestration Engine reaches the providers on these ports too, so change them in `ndx/.env` and restart with `./init.sh`.
