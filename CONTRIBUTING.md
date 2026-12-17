@@ -165,16 +165,23 @@ The `main` branch accepts only squash merges, so each pull request lands on `mai
 
 ## Submitting a Pull Request
 
-If you can push to this repository, push your branch here; otherwise, push it to your fork. Open your pull request against `main`:
+Open your pull request against `main` of `openndx/demo-farajaland`. Maintainers push their branches to this repository. Everyone else works on a fork:
+
+1. Fork the repository on GitHub, and clone your fork, so that `origin` is your fork.
+2. Add this repository as `upstream`.
+3. Base each branch on `upstream/main`, and push it to `origin`.
 
 ```bash
-git fetch origin
-git switch -c fix/85-stop-logging-the-api-key origin/main
+git remote add upstream https://github.com/openndx/demo-farajaland.git
+git fetch upstream
+git switch -c fix/85-stop-logging-the-api-key upstream/main
 # make and commit your changes
 git push -u origin fix/85-stop-logging-the-api-key
 ```
 
-If `main` moves on and your branch needs the new changes, or conflicts with them, rebase your branch with `git fetch origin && git rebase origin/main`, and push it with `git push --force-with-lease`. Don't squash or amend commits you have already pushed: push further changes as new commits, so that reviewers can see what changed since they last looked. The squash merge combines them anyway.
+In a clone of this repository, where `origin` is this repository, a maintainer uses `origin` in place of `upstream`.
+
+If `main` moves on and your branch needs the new changes, or conflicts with them, rebase your branch with `git fetch upstream && git rebase upstream/main`, and push it with `git push --force-with-lease`. Don't squash or amend commits you have already pushed: push further changes as new commits, so that reviewers can see what changed since they last looked. The squash merge combines them anyway.
 
 When you open the pull request:
 
@@ -226,4 +233,4 @@ Please do not report security vulnerabilities through public issues or pull requ
 
 ## Getting Help
 
-Ask a question about this demo in an [issue](https://github.com/openndx/demo-farajaland/issues/new/choose). For a question about OpenNDX itself, start a conversation in [OpenNDX's GitHub Discussions](https://github.com/openndx/openndx/discussions).
+Ask a question, about this demo or about OpenNDX, in [OpenNDX's GitHub Discussions](https://github.com/openndx/openndx/discussions). To report a problem with this demo or propose a change to it, open an [issue](https://github.com/openndx/demo-farajaland/issues/new/choose).
