@@ -1,7 +1,10 @@
 import json
+import logging
+import traceback
 import strawberry
 from typing import Optional
 import uvicorn
+from graphql import GraphQLError
 from strawberry.fastapi import GraphQLRouter
 from fastapi import FastAPI, Depends, HTTPException
 from dotenv import load_dotenv
@@ -27,7 +30,9 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 load_dotenv()
 
 
-from strawberry.types import Info
+from strawberry.types import ExecutionContext, Info
+
+logger = logging.getLogger(__name__)
 
 @strawberry.federation.type
 class Query:
@@ -38,13 +43,7 @@ class Query:
         return f"Healthy - Authenticated as: {client_id}"
 
     @strawberry.field(description="Get person information by NIC")
-    def get_person_info(self, nic: strawberry.ID, info: Info) -> Optional[PersonData]:
-        # You can access the authenticated client from context
-        client_id = info.context.get("client_id")
-
-        # Optional: Add audit logging with client_id
-        print(f"Client {client_id} requested NIC: {nic}")
-
+    def get_person_info(self, nic: strawberry.ID) -> Optional[PersonData]:
         # Get Data From Mock Data — read fresh from disk on every request so
         # edits to mock_data.json are picked up without restarting the service.
         for data in load_mock_data()['birth']:
@@ -52,7 +51,31 @@ class Query:
                 return data
         return None
 
-schema = strawberry.federation.Schema(query=Query, types=[PersonData, Informant, Father, Mother])
+
+class Schema(strawberry.federation.Schema):
+    """Keeps query text and values out of the logs.
+
+    Strawberry's default logs every error with the query text, which can hold
+    NICs. This logs only the errors raised while resolving a field, by field
+    path and exception type, with the stack but not the message. Errors in the
+    request itself (syntax, validation, variables) go back to the caller and
+    aren't logged.
+    """
+
+    def process_errors(self, errors: list[GraphQLError], execution_context: ExecutionContext | None = None) -> None:
+        for error in errors:
+            if error.path is None:
+                continue
+            cause = error.original_error or error
+            logger.error(
+                "Resolving %s raised %s\n%s",
+                ".".join(str(key) for key in error.path),
+                type(cause).__name__,
+                "".join(traceback.format_tb(cause.__traceback__)).rstrip(),
+            )
+
+
+schema = Schema(query=Query, types=[PersonData, Informant, Father, Mother])
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

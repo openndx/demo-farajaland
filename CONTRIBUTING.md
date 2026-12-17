@@ -50,7 +50,7 @@ Each member's tests run in its folder, as [CI](.github/workflows/ci.yml) runs th
 | ------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------- |
 | Identity Registry Adapter | `members/identity-registry/data-sources/identity-registry-adapter` | `bal test`. CI runs it in the `ballerina/ballerina` image. |
 | Vehicle Registry API      | `members/vehicle-registry/data-sources/vehicle-registry-api`       | `pip install -r requirements-dev.txt`, then `pytest`       |
-| Civil Registry API        | `members/civil-registry/data-sources/civil-registry-api`           | No tests. CI checks that `mock_data.json` loads.           |
+| Civil Registry API        | `members/civil-registry/data-sources/civil-registry-api`           | `pip install -r requirements-dev.txt`, then `pytest`       |
 
 Before you push, also run the checks that match your change:
 
@@ -205,7 +205,7 @@ When you open the pull request:
 - **API gateway configuration and routes:**
   - each route file reads only the variables its list allows;
   - the gateway starts from `ndx/compose.yml` and loads every route.
-- **Identity Registry Adapter tests**, **Civil Registry mock data loads** and **Vehicle Registry tests:** the commands in [Running Tests and Checks](#running-tests-and-checks).
+- **Identity Registry Adapter tests**, **Civil Registry tests** and **Vehicle Registry tests:** the commands in [Running Tests and Checks](#running-tests-and-checks).
 - **Build:** each member image and the `migrate` image builds from its Dockerfile, without being pushed.
 
 CodeRabbit, an automated reviewer, comments on pull requests, with its settings in [`.coderabbit.yaml`](.coderabbit.yaml). CLA Assistant, rather than a workflow, reports the `license/cla` check.

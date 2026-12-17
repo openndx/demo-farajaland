@@ -2,20 +2,26 @@
 registration number, by chassis number or by owner NIC. Callers send an API
 key in X-API-Key."""
 
+import logging
 import os
 import secrets
+import traceback
 from pathlib import Path
 from typing import Annotated
 
 import strawberry
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, status
+from graphql import GraphQLError
 from strawberry.fastapi import GraphQLRouter
+from strawberry.types import ExecutionContext
 
 from mock_data import Vehicle, VehicleStore
 
 API_KEY_SETTING = "VEHICLE_REGISTRY_API_KEY"
 DATA_PATH = Path(__file__).with_name("mock_data.json")
+
+logger = logging.getLogger(__name__)
 
 
 @strawberry.type
@@ -39,7 +45,30 @@ class Query:
         return info.context["store"].owned_by(str(owner_nic))
 
 
-schema = strawberry.Schema(query=Query)
+class Schema(strawberry.Schema):
+    """Keeps query text and values out of the logs.
+
+    Strawberry's default logs every error with the query text, which can hold
+    NICs and vehicle numbers. This logs only the errors raised while resolving
+    a field, by field path and exception type, with the stack but not the
+    message. Errors in the request itself (syntax, validation, variables) go
+    back to the caller and aren't logged.
+    """
+
+    def process_errors(self, errors: list[GraphQLError], execution_context: ExecutionContext | None = None) -> None:
+        for error in errors:
+            if error.path is None:
+                continue
+            cause = error.original_error or error
+            logger.error(
+                "Resolving %s raised %s\n%s",
+                ".".join(str(key) for key in error.path),
+                type(cause).__name__,
+                "".join(traceback.format_tb(cause.__traceback__)).rstrip(),
+            )
+
+
+schema = Schema(query=Query)
 
 
 def create_app(data_path: Path = DATA_PATH) -> FastAPI:

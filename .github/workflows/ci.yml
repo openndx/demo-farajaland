@@ -2,9 +2,9 @@ name: CI
 
 # Checks every pull request and every push to main: the scripts, the Compose
 # configuration, the mock data, the API gateway's configuration and routes, that
-# each diagram's SVG is up to date, the Identity Registry Adapter's and the
-# Vehicle Registry's tests, and the five member images and the migrate image,
-# which are built (not pushed) from their Dockerfiles.
+# each diagram's SVG is up to date, the Identity Registry Adapter's, the Civil
+# Registry's and the Vehicle Registry's tests, and the five member images and
+# the migrate image, which are built (not pushed) from their Dockerfiles.
 on:
   pull_request:
   push:
@@ -115,7 +115,7 @@ jobs:
             ballerina/ballerina:2201.13.1 bal test --sticky
 
   civil-registry:
-    name: Civil Registry mock data loads
+    name: Civil Registry tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -128,11 +128,11 @@ jobs:
           # Same Python as the image (python:3.11-slim).
           python-version: "3.11"
 
-      # load_mock_data() builds every record, so a missing or renamed key fails.
-      - name: Load mock_data.json
+      # The tests also load every record in mock_data.json.
+      - name: pytest
         run: |
-          pip install --quiet -r requirements.txt
-          python -c 'from mock_data import load_mock_data; print(len(load_mock_data()["birth"]), "birth records loaded")'
+          pip install --quiet -r requirements-dev.txt
+          pytest
 
   vehicle-registry:
     name: Vehicle Registry tests

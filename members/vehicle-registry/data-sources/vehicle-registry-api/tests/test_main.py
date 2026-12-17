@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 
@@ -138,6 +139,37 @@ def test_vehicle_by_chassis_number_finds_one(client, number):
 def test_vehicle_by_chassis_number_is_null_for_an_unknown_number(client, number):
     response = graphql(client, BY_CHASSIS_NUMBER, {"chassisNumber": number})
     assert response.json() == {"data": {"vehicleByChassisNumber": None}}
+
+
+# Each request carries a NIC or a plate, and the service rejects it.
+@pytest.mark.parametrize(
+    ("query", "variables"),
+    [
+        ('{ vehicles(ownerNic: "FL-4829105736") { colour } }', None),  # a field that doesn't exist
+        ('{ vehicle(registrationNumber: "CEN-4821" { make } }', None),  # a syntax error
+        (BY_OWNER, {"ownerNic": {"nic": SURESH}}),  # a variable of the wrong type
+    ],
+)
+def test_a_rejected_request_stays_out_of_the_logs(client, caplog, query, variables):
+    caplog.set_level(logging.DEBUG)
+    response = graphql(client, query, variables)
+    assert response.json()["errors"]
+    assert SURESH not in caplog.text
+    assert "CEN-4821" not in caplog.text
+
+
+def test_a_resolver_failure_is_logged_without_its_message(client, caplog, monkeypatch):
+    def fail(self, nic):
+        raise RuntimeError(f"no vehicles for {nic}")
+
+    monkeypatch.setattr(VehicleStore, "owned_by", fail)
+    caplog.set_level(logging.DEBUG)
+    response = graphql(client, BY_OWNER, {"ownerNic": SURESH})
+    assert response.json()["data"] is None
+    records = [r for r in caplog.records if r.name == main.logger.name]
+    assert [r.levelno for r in records] == [logging.ERROR]
+    assert records[0].getMessage().startswith("Resolving vehicles raised RuntimeError\n")
+    assert SURESH not in caplog.text
 
 
 def test_readme_shows_the_schema():

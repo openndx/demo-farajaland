@@ -168,7 +168,14 @@ The service reads the file again when its modification time is later than at its
 
 ## Tests
 
-The service has no tests. CI checks that `mock_data.json` loads (`.github/workflows/ci.yml`).
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests check that `mock_data.json` loads, the lookup by NIC, and that the
+logs hold no NIC: neither a lookup nor a rejected request writes one, and a
+failing resolver is logged by field and exception type only.
 
 ## Releasing a New Image
 

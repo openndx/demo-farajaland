@@ -176,7 +176,9 @@ pytest
 
 The tests send each lookup in the form the Orchestration Engine sends, and
 check the API key, the three lookups, the mock data, and that the schema in
-this README matches the code.
+this README matches the code. They also check that the logs hold no NIC or
+registration number: a rejected request isn't logged, and a failing resolver
+is logged by field and exception type only.
 
 ## Releasing a New Image
 
