@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Database migrator for the Farajaland stack: the migrate command from
 # OpenNSW/tools (https://github.com/OpenNSW/tools/tree/main/migrator) on a
 # postgres image, whose psql run.sh uses to create each service's database and

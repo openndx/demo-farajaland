@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Mock Vehicle Registry API: GraphQL on PORT (default 8084). It needs
 # VEHICLE_REGISTRY_API_KEY, the key callers send in X-API-Key.
 FROM python:3.11-slim

@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import { Router, Request, Response } from 'express';
 import axios from 'axios';
 import { tokenManager } from '../middleware/auth';

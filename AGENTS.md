@@ -11,7 +11,8 @@ The stack runs in Docker, so it has no build step. These commands start it, chec
 CLEAN_START=false ./init.sh                        # the same, but keep the volumes when it stops
 ./members/run-member-services.sh help              # start, build, stop or check the member services on their own
 docker compose -f ndx/compose.yml config --quiet   # check the Compose file, as CI does
-make setup                                         # install the git hook, which lints the staged Markdown
+make setup                                         # install the git hook, which adds license headers and lints the staged Markdown
+make license                                       # add the SPDX header to files that lack it; license-check fails on them, as CI does (need Docker)
 make docs-check                                    # markdownlint, lychee, Vale and the diagram check (lychee and Vale need Docker)
 make mdlint-fix                                    # fix the Markdown lint findings and align the tables
 make diagrams                                      # export each .drawio diagram whose .svg is out of date (needs the draw.io desktop app)
@@ -62,6 +63,7 @@ A consumer app sends a GraphQL query to the API gateway, which passes it to the 
 
 - **Titles.** Commit and PR titles are conventional commits, with `!` for breaking changes, e.g. `feat: add the Vehicle Registry API`. A scope, when used, names the area the change affects; a repo-wide change leaves it out. PR bodies use `.github/pull_request_template.md` with every section kept.
 - **Branches.** Branches are `<type>/<issue#>-<slug>`. Maintainers push branches to this repository; others work on forks. PRs target `main`, which accepts squash merges only.
+- **License headers.** Every source file starts with the SPDX header from `.github/license-header.tmpl`, in the file type's comment syntax. `make license` adds it to new files; CI fails on a file without it. `scripts/license-headers.sh` lists the exclusions.
 - **Releasing a member image.** Push a tag named `<image>/vX.Y.Z`, one tag per push, then update the image in `ndx/.env` and the default in `members/run-member-services.sh` (see [Releasing a member image](members/README.md#releasing-a-member-image)).
 - **Docs, specs and comments** follow these rules, which `CONTRIBUTING.md` also lists under Writing Documentation; change both together:
   - Describe the code exactly as it is now: what it does and why. Check each statement against the code; where the code is wrong, file an issue rather than documenting the intended behaviour as if it shipped.

@@ -1,6 +1,41 @@
 #!/usr/bin/env bash
-# Lints the staged Markdown. `make setup` installs it.
+# Adds the license header to staged files that lack it, then lints the staged
+# Markdown. `make setup` installs it.
 # Skip it for one commit with `git commit --no-verify`.
+
+# Add the SPDX license header to staged files that lack it, and stage the
+# result so the header is part of this commit. scripts/license-headers.sh
+# decides which files need one, and runs addlicense in Docker; without Docker
+# this step is skipped with a warning, and CI's check still applies. Only those
+# files are staged again; if you staged part of one of them (git add -p), the
+# rest of it is staged too.
+LICENSE_STAGED=()
+while IFS= read -r -d '' f; do LICENSE_STAGED+=("$f"); done \
+	< <(git diff --cached --name-only -z --diff-filter=ACMR)
+if [ "${#LICENSE_STAGED[@]}" -gt 0 ]; then
+	if docker info >/dev/null 2>&1; then
+		LICENSE_OUT=$(scripts/license-headers.sh check "${LICENSE_STAGED[@]}" 2>/dev/null)
+		LICENSE_STATUS=$?
+		if [ "$LICENSE_STATUS" -ne 0 ] && [ -z "$LICENSE_OUT" ]; then
+			echo "pre-commit: could not check the license headers; run make license-check to see why"
+			exit 1
+		fi
+		LICENSE_MISSING=()
+		while IFS= read -r f; do
+			[ -n "$f" ] && LICENSE_MISSING+=("$f")
+		done <<HOOK_EOF
+$LICENSE_OUT
+HOOK_EOF
+		if [ "${#LICENSE_MISSING[@]}" -gt 0 ]; then
+			echo "pre-commit: adding the license header to:"
+			printf '  %s\n' "${LICENSE_MISSING[@]}"
+			scripts/license-headers.sh add "${LICENSE_MISSING[@]}" || exit 1
+			git add -- "${LICENSE_MISSING[@]}"
+		fi
+	else
+		echo "pre-commit: Docker isn't running, so the license headers aren't checked; CI checks them"
+	fi
+fi
 
 # Lint the staged Markdown with markdownlint (rules: .markdownlint-cli2.jsonc;
 # the version matches MDLINT_VERSION in the Makefile). The staged content is

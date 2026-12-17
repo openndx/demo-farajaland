@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import { FormFieldWrapper } from "./form-field-wrapper";
 import { Input } from "./ui/input";
 

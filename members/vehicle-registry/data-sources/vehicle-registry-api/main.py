@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 """Mock Vehicle Registry: a GraphQL API that looks up registered vehicles by
 registration number, by chassis number or by owner NIC. Callers send an API
 key in X-API-Key."""

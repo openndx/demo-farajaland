@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 """
 Minimal OAuth2.0 implementation for FastAPI
 Uses Client Credentials grant type with in-memory storage

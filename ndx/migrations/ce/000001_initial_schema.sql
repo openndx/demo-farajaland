@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright (c) 2026 Lanka Software Foundation
+
 -- Consent Engine schema: consent records.
 -- The @UP block is openndx-core v0.7.0 cmd/ce/schema.sql without its
 -- BEGIN/COMMIT; the migrator runs each migration in its own transaction.

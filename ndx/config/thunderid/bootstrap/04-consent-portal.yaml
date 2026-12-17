@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # ============================================================================
 # Declarative bootstrap resource: the Consent Portal's browser (SPA) application.
 #

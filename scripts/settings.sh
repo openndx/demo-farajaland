@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # shellcheck shell=bash
 # Reads settings from ndx/.env, the file Docker Compose reads for the NDX stack.
 # Sourced by init.sh and members/run-member-services.sh, so a value changed in

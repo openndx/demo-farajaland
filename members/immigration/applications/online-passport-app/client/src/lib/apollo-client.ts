@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import { ApolloClient, InMemoryCache, HttpLink } from "@apollo/client";
 
 // Use relative /api path by default (same server)

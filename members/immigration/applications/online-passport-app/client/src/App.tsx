@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import apolloClient from './lib/apollo-client';
 import { Toaster } from './components/ui/toaster';

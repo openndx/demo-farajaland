@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
 
 # Script to pull and run the Identity Registry, Identity Registry Adapter and
 # Civil Registry data source services and the passport app using Docker

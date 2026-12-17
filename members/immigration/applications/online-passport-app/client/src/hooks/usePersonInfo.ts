@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import {CombinedGraphQLErrors, gql} from '@apollo/client';
 import { useToast } from './use-toast';
 import {useLazyQuery} from "@apollo/client/react";

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
 
 # Master script to run both NDX infrastructure and member services
 # Usage: ./init.sh

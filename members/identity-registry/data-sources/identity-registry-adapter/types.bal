@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Lanka Software Foundation
+
 import ballerina/graphql.subgraph;
 import ballerina/graphql;
 // This file centralizes all the data structures for the Identity Registry adapter.

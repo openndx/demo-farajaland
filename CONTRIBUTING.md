@@ -39,7 +39,7 @@ Running the stack needs only Docker, Bash, curl and jq; the images contain every
 
 ## Setting Up
 
-Run `make setup` once. It sets `core.hooksPath` to `.githooks`, so the pre-commit hook runs markdownlint on the Markdown files you stage, with the rules in `.markdownlint-cli2.jsonc`. Skip it for one commit with `SKIP_MDLINT=1`, or skip every hook with `git commit --no-verify`. `make help` lists every `make` command.
+Run `make setup` once. It sets `core.hooksPath` to `.githooks`, so the pre-commit hook adds the [license header](#license-headers) to the files you stage that lack it, and runs markdownlint on the Markdown files you stage, with the rules in `.markdownlint-cli2.jsonc`. Skip it for one commit with `SKIP_MDLINT=1`, or skip every hook with `git commit --no-verify`. `make help` lists every `make` command.
 
 ## Running the Stack
 
@@ -151,6 +151,26 @@ These rules cover code, configuration and tests. Reviewers, including CodeRabbit
 - **Grant the least privilege.** A new scope, role, port or workflow permission grants only what the change needs. A port that only this machine needs binds to `127.0.0.1`.
 - **Add a dependency only when it's needed**, with a license compatible with Apache-2.0.
 
+### License Headers
+
+Every source file starts with an SPDX license header, taken from `.github/license-header.tmpl`:
+
+```text
+SPDX-License-Identifier: Apache-2.0
+Copyright (c) <year> Lanka Software Foundation
+```
+
+The header is written in the comment syntax of the file's type, for example `#` in shell scripts, Python, YAML and Dockerfiles, `//` in Ballerina, `--` in SQL and `/** */` in TypeScript. `scripts/license-headers.sh` decides which files need a header:
+
+- **Covered:** every file that Git tracks and whose type has a comment syntax. addlicense, which the script runs in Docker, knows each type's syntax except Ballerina's, which the script handles itself.
+- **Left out:** JSON and Markdown files, which have no header; Ballerina's generated `Dependencies.toml`; the passport app's shadcn/ui components, which keep shadcn/ui's MIT license; `node_modules`; and `dist`.
+
+To add and check the headers:
+
+- `make license` adds the header to every file that lacks it, and `make license-check` lists those files and fails, as CI does. Both need Docker.
+- The pre-commit hook adds the header to the staged files that lack it, and stages the result. If you staged only part of such a file, the hook stages the rest of it too.
+- The License Headers workflow runs the same check on every pull request, whatever the pull request changes.
+
 ## Branches and Commits
 
 Name your branch `<type>/<issue#>-<slug>`, using one of the commit types below and the number of the issue that the branch addresses. For example: `fix/85-stop-logging-the-api-key` or `docs/84-rewrite-the-walkthrough`.
@@ -214,6 +234,8 @@ When you open the pull request:
 - **Build:** each member image and the `migrate` image builds from its Dockerfile, without being pushed.
 
 The [Docs CI](.github/workflows/docs-ci.yml) workflow runs `make mdlint`, `make linkcheck` and `make prose` when a pull request changes a Markdown file or a docs check setting, or deletes or renames any file. The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/Farajaland/accept.txt`](.github/styles/config/vocabularies/Farajaland/accept.txt).
+
+The [License Headers](.github/workflows/license-headers.yml) workflow runs `make license-check` on every pull request and every push to `main`.
 
 CodeRabbit, an automated reviewer, comments on pull requests, with its settings in [`.coderabbit.yaml`](.coderabbit.yaml). CLA Assistant, rather than a workflow, reports the `license/cla` check.
 

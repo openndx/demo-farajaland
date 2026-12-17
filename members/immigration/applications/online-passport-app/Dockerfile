@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Build Stage for Client
 FROM node:20-alpine AS client-build
 WORKDIR /app/client

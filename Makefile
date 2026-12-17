@@ -23,13 +23,21 @@ VALE_IMAGE := jdkato/vale:v3.24.0
 MD_FILES = $(shell git ls-files "*.md")
 
 .DEFAULT_GOAL := help
-.PHONY: help setup mdlint mdlint-fix linkcheck prose diagrams diagrams-check docs-check
+.PHONY: help setup license license-check mdlint mdlint-fix linkcheck prose diagrams diagrams-check docs-check
 
 help: ## List the targets
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-15s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-setup: ## Install the git hook, which lints the staged Markdown
+setup: ## Install the git hook, which adds license headers and lints the staged Markdown
 	git config core.hooksPath .githooks
+
+# scripts/license-headers.sh decides which files need the SPDX header
+# (.github/license-header.tmpl) and runs addlicense in Docker.
+license: ## Add the SPDX license header to files that lack it (needs Docker)
+	bash scripts/license-headers.sh add
+
+license-check: ## List files without the license header, and fail if any, as CI does (needs Docker)
+	bash scripts/license-headers.sh check
 
 mdlint: ## Lint the Markdown files (rules: .markdownlint-cli2.jsonc)
 	npx --yes markdownlint-cli2@$(MDLINT_VERSION) --no-globs $(MD_FILES)

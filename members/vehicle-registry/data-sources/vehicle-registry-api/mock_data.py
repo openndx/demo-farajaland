@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 """The mock vehicle registrations in mock_data.json, and their GraphQL types."""
 
 import json

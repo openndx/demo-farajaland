@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Database setup for the Farajaland stack, run by the `migrate` compose service
 # before the services that use the databases start:
 #   1. creates each service's database if it is missing;

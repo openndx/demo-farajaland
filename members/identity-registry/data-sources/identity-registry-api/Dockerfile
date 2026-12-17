@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Builds the mock Identity Registry API. The Ballerina jar is platform
 # independent, so it is compiled once on the build machine's platform and
 # copied into each target platform's Java runtime image.

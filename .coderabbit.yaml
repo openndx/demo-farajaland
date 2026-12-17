@@ -1,4 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
 
 # CodeRabbit's review settings. Keys left out keep CodeRabbit's defaults,
 # including the "chill" profile: https://docs.coderabbit.ai/reference/configuration

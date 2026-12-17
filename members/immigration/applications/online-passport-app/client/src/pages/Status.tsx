@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import { useState } from "react";
 import { Header } from "../components/header";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";

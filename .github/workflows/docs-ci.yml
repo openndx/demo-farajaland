@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Checks the Markdown files on pull requests to main that change a Markdown
 # file or a docs check setting, or that delete or rename any file, which a doc
 # may link to; otherwise the checks are skipped. A manual run checks

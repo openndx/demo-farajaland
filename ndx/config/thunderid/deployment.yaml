@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 server:
   # Literal on purpose - NOT a Go-template placeholder like the SMTP fields below:
   # thunderid-setup's own setup.sh reads these three fields with `yq` straight off

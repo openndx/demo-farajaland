@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # The demo citizens' user type. Consent Engine matches the nic claim
 # (IDP_SUBJECT_CLAIM in ndx/.env) against a consent's owner ID, which the OE
 # takes from the query's nic argument, so a citizen's nic is their NIC in the

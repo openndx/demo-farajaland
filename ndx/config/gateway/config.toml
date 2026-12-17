@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # WSO2 API Platform gateway: the exchange's public entry point.
 #
 # Both gateway containers read this file: gateway-controller, which loads the

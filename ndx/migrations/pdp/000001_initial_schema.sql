@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright (c) 2026 Lanka Software Foundation
+
 -- Policy Decision Point schema: field policies and access grants.
 -- The @UP block is openndx-core v0.7.0 cmd/pdp/schema.sql without its
 -- BEGIN/COMMIT; the migrator runs each migration in its own transaction.

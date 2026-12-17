@@ -1,3 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright (c) 2026 Lanka Software Foundation
+
 -- Demo data for the Policy Decision Point: the policies for the fields the
 -- passport application reads, and the application's access grants to them.
 --

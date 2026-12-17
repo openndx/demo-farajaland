@@ -1,4 +1,9 @@
 /**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
+/**
  * Utility to map NDX PersonInfo API response to passport application form structure
  */
 

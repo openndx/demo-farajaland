@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # OpenNDX 0.7.0: values are read through these explicit placeholders.
 server:
   port: 4000

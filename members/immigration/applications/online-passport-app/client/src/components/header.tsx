@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (c) 2026 Lanka Software Foundation
+ */
+
 import type {User as FudiUser} from "../types/user.fudi";
 import {Button} from "@/components/ui/button";
 import {Globe, User, Search} from "lucide-react";

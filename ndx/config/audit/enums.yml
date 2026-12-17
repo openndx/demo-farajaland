@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Lanka Software Foundation
+
 # Audit Service Enum Configuration
 # This file defines the allowed values for various enum fields in audit logs
 # All enums are configurable via this YAML file for reusability across different projects
