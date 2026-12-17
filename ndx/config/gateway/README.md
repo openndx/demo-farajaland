@@ -33,10 +33,16 @@ To change a route, edit its file and run `docker compose restart
 gateway-controller` in `ndx/`. After changing a gateway setting in `ndx/.env`,
 run `docker compose up -d gateway-controller api-gateway` there, or restart the
 stack with `./init.sh`. If a route file is invalid, the controller stops;
-`docker compose logs gateway-controller` says why. To list the loaded routes:
+`docker compose logs gateway-controller` says why. To list the loaded routes,
+run this in Bash from the repository root. `scripts/settings.sh` reads each setting as `init.sh` does: from your shell if it's set there, otherwise from `ndx/.env`.
 
 ```bash
-curl -u "admin:${GATEWAY_ADMIN_PASSWORD:-1234}" http://localhost:9180/api/management/v1/rest-apis
+. scripts/settings.sh
+setting GATEWAY_ADMIN_USERNAME admin
+setting GATEWAY_ADMIN_PASSWORD ''
+setting GATEWAY_ADMIN_PORT 9180
+curl -u "${GATEWAY_ADMIN_USERNAME}:${GATEWAY_ADMIN_PASSWORD}" \
+  "http://localhost:${GATEWAY_ADMIN_PORT}/api/management/v1/rest-apis"
 ```
 
 Route files read settings with `{{ env "NAME" }}`, from `gateway-controller`'s

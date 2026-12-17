@@ -36,10 +36,11 @@ Registering a data consumer or a citizen happens once the exchange is running, n
 - [`data-consumers/passport-application.yaml`](data-consumers/passport-application.yaml) registers the passport app's client, `passport-app`. It uses the client credentials grant, with the secret `PASSPORT_CLIENT_SECRET` and the `getdata` permission on the Orchestration Engine's resource server.
 - [`demo-citizens/mock-user.yaml`](demo-citizens/mock-user.yaml) registers the demo citizen: username `suresh`, NIC `FL-4829105736`, and the password `MOCK_USER_PASSWORD`.
 
-To mint a management token yourself, from the repository root, with the secrets in `ndx/.env`:
+To mint a management token yourself, run this in Bash from the repository root. `scripts/settings.sh` reads each setting as `init.sh` does: from your shell if it's set there, otherwise from `ndx/.env`.
 
 ```bash
-set -a; . ndx/.env; set +a
+. scripts/settings.sh
+setting ADMIN_CLI_SECRET 1234
 curl -sS -u "ADMIN_CLI:${ADMIN_CLI_SECRET}" \
   -d grant_type=client_credentials -d scope=system \
   --data-urlencode resource=https://localhost:8090/mcp \

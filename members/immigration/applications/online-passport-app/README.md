@@ -37,10 +37,13 @@ The other screens don't call the exchange:
 
 In the Farajaland stack, `members/run-member-services.sh` runs the published image with the settings below; see [Member services](../../../README.md).
 
-With Docker, from this folder, while the stack runs, with the settings from `ndx/.env`:
+With Docker, while the stack runs, in Bash from this folder. `scripts/settings.sh` reads each setting as `init.sh` does: from your shell if it's set there, otherwise from `ndx/.env`.
 
 ```bash
-set -a; . ../../../../ndx/.env; set +a
+. ../../../../scripts/settings.sh
+setting GATEWAY_PORT 9081
+setting OE_AUDIENCE http://api.openndx.local
+setting PASSPORT_CLIENT_SECRET 1234
 docker build -t farajaland/online-passport-app:local .
 docker run --rm -p 3000:3000 \
   --add-host=host.docker.internal:host-gateway \
