@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from mock_data import VehicleStore
+from mock_data import VehicleStore, parse
 
 API_KEY = "test-key"
 
@@ -22,33 +22,43 @@ SAMPLE_NICS = {
     "FL-9172563804",
 }
 
-# The operations the Orchestration Engine sends for each lookup.
+# Each lookup's operation, in the form the Orchestration Engine sends.
 BY_OWNER = """
 query Queryvehicle_registry_v1($ownerNic: ID!) {
   vehicles(ownerNic: $ownerNic) {
-    registrationNumber make model yearOfManufacture vehicleClass { name code }
+    registrationNumber chassisNumber make model yearOfManufacture vehicleClass { name code } ownerNic
   }
 }"""
 BY_REGISTRATION_NUMBER = """
 query Queryvehicle_registry_v1($registrationNumber: String!) {
   vehicle(registrationNumber: $registrationNumber) {
-    registrationNumber make model yearOfManufacture vehicleClass { name code }
+    registrationNumber chassisNumber make model yearOfManufacture vehicleClass { name code } ownerNic
+  }
+}"""
+BY_CHASSIS_NUMBER = """
+query Queryvehicle_registry_v1($chassisNumber: String!) {
+  vehicleByChassisNumber(chassisNumber: $chassisNumber) {
+    registrationNumber chassisNumber make model yearOfManufacture vehicleClass { name code } ownerNic
   }
 }"""
 
 COROLLA = {
     "registrationNumber": "CEN-4821",
+    "chassisNumber": "FY2DV1MCXCE0819U9",
     "make": "Toyota",
     "model": "Corolla",
     "yearOfManufacture": 2019,
     "vehicleClass": {"name": "Motor car", "code": "B"},
+    "ownerNic": SURESH,
 }
 MOTORCYCLE = {
     "registrationNumber": "CEN-7305",
+    "chassisNumber": "SH25ATSNMZGSCG5SF",
     "make": "Honda",
     "model": "CB500X",
     "yearOfManufacture": 2021,
     "vehicleClass": {"name": "Motorcycle", "code": "A"},
+    "ownerNic": SURESH,
 }
 
 
@@ -110,9 +120,31 @@ def test_vehicle_finds_one_by_registration_number(client, number):
     assert response.json() == {"data": {"vehicle": COROLLA}}
 
 
-def test_vehicle_is_null_for_an_unknown_registration_number(client):
-    response = graphql(client, BY_REGISTRATION_NUMBER, {"registrationNumber": "ABC-0000"})
+# The chassis number doesn't match: each lookup searches its own numbers.
+@pytest.mark.parametrize("number", ["ABC-0000", "", "FY2DV1MCXCE0819U9"])
+def test_vehicle_is_null_for_an_unknown_registration_number(client, number):
+    response = graphql(client, BY_REGISTRATION_NUMBER, {"registrationNumber": number})
     assert response.json() == {"data": {"vehicle": None}}
+
+
+@pytest.mark.parametrize("number", ["FY2DV1MCXCE0819U9", " fy2dv1mcxce0819u9 "])
+def test_vehicle_by_chassis_number_finds_one(client, number):
+    response = graphql(client, BY_CHASSIS_NUMBER, {"chassisNumber": number})
+    assert response.json() == {"data": {"vehicleByChassisNumber": COROLLA}}
+
+
+# The registration number doesn't match: each lookup searches its own numbers.
+@pytest.mark.parametrize("number", ["AAAAAAAAAAAAAAAAA", "", "CEN-4821"])
+def test_vehicle_by_chassis_number_is_null_for_an_unknown_number(client, number):
+    response = graphql(client, BY_CHASSIS_NUMBER, {"chassisNumber": number})
+    assert response.json() == {"data": {"vehicleByChassisNumber": None}}
+
+
+def test_readme_shows_the_schema():
+    readme = main.DATA_PATH.with_name("README.md").read_text(encoding="utf-8")
+    block = re.search(r"## GraphQL Schema\n\n```graphql\n(.*?)```", readme, re.DOTALL)
+    assert block, "README.md needs a graphql block under ## GraphQL Schema"
+    assert block.group(1).strip() == main.schema.as_str().strip()
 
 
 def test_mock_data_is_consistent():
@@ -123,6 +155,11 @@ def test_mock_data_is_consistent():
     for number in numbers:
         # Three letters and four digits, so a number never looks like a NIC.
         assert re.fullmatch(r"[A-Z]{3}-[0-9]{4}", number), number
+    chassis_numbers = [r["chassis_number"] for r in records]
+    assert len(chassis_numbers) == len(set(chassis_numbers)), "chassis numbers must be unique"
+    for number in chassis_numbers:
+        # 17 characters from the VIN alphabet in ISO 3779: digits, and capital letters except I, O and Q.
+        assert re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", number), number
     owners = {r["owner_nic"] for r in records}
     assert owners <= SAMPLE_NICS, owners - SAMPLE_NICS
     assert sum(r["owner_nic"] == SURESH for r in records) >= 2, "Suresh shows the list case"
@@ -134,9 +171,10 @@ def write(path, vehicles, mtime_ns):
     os.utime(path, ns=(mtime_ns, mtime_ns))
 
 
-def record(number, make):
+def record(number, make, chassis_number="AAAAAAAAAAAAAAAAA"):
     return {
         "registration_number": number,
+        "chassis_number": chassis_number,
         "owner_nic": SURESH,
         "make": make,
         "model": "Model",
@@ -145,16 +183,31 @@ def record(number, make):
     }
 
 
+# The second number differs from the first only in case and spaces.
+@pytest.mark.parametrize(
+    ("second", "kind"),
+    [
+        (record(" one-0001 ", "Honda", chassis_number="BBBBBBBBBBBBBBBBB"), "registration number"),
+        (record("TWO-0002", "Honda", chassis_number=" aaaaaaaaaaaaaaaaa "), "chassis number"),
+    ],
+)
+def test_parse_rejects_a_number_used_twice(second, kind):
+    first = record("ONE-0001", "Toyota")
+    with pytest.raises(ValueError, match=f"^{kind} .* is used twice$"):
+        parse({"vehicles": [first, second]})
+
+
 def test_store_reloads_a_changed_file_and_keeps_the_last_good_data(tmp_path):
     path = tmp_path / "mock_data.json"
     write(path, [record("ONE-0001", "Toyota")], 1_000_000_000)
     store = VehicleStore(path)
-    assert store.get("ONE-0001").make == "Toyota"
+    assert store.find_by_registration_number("ONE-0001").make == "Toyota"
 
     write(path, [record("ONE-0001", "Honda")], 2_000_000_000)
-    assert store.get("ONE-0001").make == "Honda"
+    assert store.find_by_registration_number("ONE-0001").make == "Honda"
+    assert store.find_by_chassis_number("AAAAAAAAAAAAAAAAA").make == "Honda"
 
     path.write_text("{ not json", encoding="utf-8")
     os.utime(path, ns=(3_000_000_000, 3_000_000_000))
-    assert store.get("ONE-0001").make == "Honda"
+    assert store.find_by_registration_number("ONE-0001").make == "Honda"
     assert [v.make for v in store.owned_by(SURESH)] == ["Honda"]

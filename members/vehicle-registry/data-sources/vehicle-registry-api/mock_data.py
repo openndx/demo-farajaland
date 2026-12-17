@@ -19,34 +19,48 @@ class VehicleClass:
 
 @strawberry.type(description="A registered vehicle.")
 class Vehicle:
-    registration_number: str
+    registration_number: str = strawberry.field(description="The number on the vehicle's plates, such as CEN-4821.")
+    chassis_number: str = strawberry.field(
+        description="The 17-character vehicle identification number (VIN) on the chassis."
+    )
     make: str
     model: str
     year_of_manufacture: int
     vehicle_class: VehicleClass
+    owner_nic: strawberry.ID = strawberry.field(description="The NIC of the registered owner.")
 
 
-def normalize_registration_number(value: str) -> str:
-    """Registration numbers match regardless of case and surrounding spaces."""
+def normalize_number(value: str) -> str:
+    """Registration and chassis numbers match regardless of case and surrounding spaces."""
     return value.strip().upper()
 
 
 @dataclass(frozen=True)
 class Registrations:
-    """The vehicles, indexed by owner NIC and by registration number."""
+    """The vehicles, indexed by owner NIC, by registration number and by chassis number."""
 
     by_owner: dict[str, list[Vehicle]]
     by_registration_number: dict[str, Vehicle]
+    by_chassis_number: dict[str, Vehicle]
+
+
+def _index(vehicles: dict[str, Vehicle], number: str, vehicle: Vehicle, kind: str) -> None:
+    key = normalize_number(number)
+    if key in vehicles:
+        raise ValueError(f"{kind} {number} is used twice")
+    vehicles[key] = vehicle
 
 
 def parse(raw: dict) -> Registrations:
     """Builds the indexes from mock_data.json's content. A missing key, or a
-    registration number used twice, raises an error."""
+    registration or chassis number used twice, raises an error."""
     by_owner: dict[str, list[Vehicle]] = {}
     by_registration_number: dict[str, Vehicle] = {}
+    by_chassis_number: dict[str, Vehicle] = {}
     for record in raw["vehicles"]:
         vehicle = Vehicle(
             registration_number=record["registration_number"],
+            chassis_number=record["chassis_number"],
             make=record["make"],
             model=record["model"],
             year_of_manufacture=record["year_of_manufacture"],
@@ -54,13 +68,12 @@ def parse(raw: dict) -> Registrations:
                 code=record["vehicle_class"]["code"],
                 name=record["vehicle_class"]["name"],
             ),
+            owner_nic=strawberry.ID(record["owner_nic"]),
         )
-        key = normalize_registration_number(vehicle.registration_number)
-        if key in by_registration_number:
-            raise ValueError(f"registration number {vehicle.registration_number} is used twice")
-        by_registration_number[key] = vehicle
-        by_owner.setdefault(record["owner_nic"], []).append(vehicle)
-    return Registrations(by_owner, by_registration_number)
+        _index(by_registration_number, vehicle.registration_number, vehicle, "registration number")
+        _index(by_chassis_number, vehicle.chassis_number, vehicle, "chassis number")
+        by_owner.setdefault(vehicle.owner_nic, []).append(vehicle)
+    return Registrations(by_owner, by_registration_number, by_chassis_number)
 
 
 class VehicleStore:
@@ -99,7 +112,10 @@ class VehicleStore:
         """The vehicles registered to the owner with this NIC, in file order."""
         return self._current().by_owner.get(nic, [])
 
-    def get(self, registration_number: str) -> Vehicle | None:
+    def find_by_registration_number(self, number: str) -> Vehicle | None:
         """The vehicle with this registration number, or None."""
-        key = normalize_registration_number(registration_number)
-        return self._current().by_registration_number.get(key)
+        return self._current().by_registration_number.get(normalize_number(number))
+
+    def find_by_chassis_number(self, number: str) -> Vehicle | None:
+        """The vehicle with this chassis number, or None."""
+        return self._current().by_chassis_number.get(normalize_number(number))

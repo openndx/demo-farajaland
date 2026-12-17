@@ -2,6 +2,7 @@
   "vehicles": [
     {
       "registration_number": "CEN-4821",
+      "chassis_number": "FY2DV1MCXCE0819U9",
       "owner_nic": "FL-4829105736",
       "make": "Toyota",
       "model": "Corolla",
@@ -13,6 +14,7 @@
     },
     {
       "registration_number": "CEN-7305",
+      "chassis_number": "SH25ATSNMZGSCG5SF",
       "owner_nic": "FL-4829105736",
       "make": "Honda",
       "model": "CB500X",
@@ -24,6 +26,7 @@
     },
     {
       "registration_number": "NOR-1187",
+      "chassis_number": "W2A8FY19D4284C7N2",
       "owner_nic": "FL-6081734925",
       "make": "Nissan",
       "model": "Leaf",
@@ -35,6 +38,7 @@
     },
     {
       "registration_number": "SOU-6402",
+      "chassis_number": "0TT708PDM7UEG5NEB",
       "owner_nic": "FL-2954817360",
       "make": "Isuzu",
       "model": "D-Max",
@@ -46,6 +50,7 @@
     },
     {
       "registration_number": "WES-2958",
+      "chassis_number": "AMBC21U2MMXUWH847",
       "owner_nic": "FL-3647209158",
       "make": "Suzuki",
       "model": "Swift",
@@ -57,6 +62,7 @@
     },
     {
       "registration_number": "HAR-5530",
+      "chassis_number": "2VWVM6SWGE9VMHVEH",
       "owner_nic": "FL-9172563804",
       "make": "Toyota",
       "model": "HiAce",

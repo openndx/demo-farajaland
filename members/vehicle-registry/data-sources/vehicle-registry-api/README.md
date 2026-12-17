@@ -1,14 +1,19 @@
 # Mock Vehicle Registry GraphQL Service
 
-A mock Vehicle Registry for the Farajaland demo. It answers two GraphQL lookups:
+A mock Vehicle Registry for the Farajaland demo. It answers three GraphQL lookups:
 
 - `vehicle(registrationNumber)`: one vehicle, or `null` if none is registered;
+- `vehicleByChassisNumber(chassisNumber)`: one vehicle, or `null` if none is
+  registered;
 - `vehicles(ownerNic)`: every vehicle registered to an owner, or `[]`.
+
+Each vehicle has its registration number, chassis number, make, model, year of
+manufacture, class and owner's NIC.
 
 The exchange doesn't route queries to it, and `members/run-member-services.sh`
 doesn't run it. OpenNDX 0.7, which this stack runs, requires a NIC in every
-query, so a lookup by registration number can't go through the Orchestration
-Engine.
+query, so a lookup by registration or chassis number can't go through the
+Orchestration Engine.
 
 ## Features
 
@@ -56,6 +61,11 @@ type Query {
   vehicle(registrationNumber: String!): Vehicle
 
   """
+  The vehicle with this chassis number, or null if none is registered. Case and surrounding spaces are ignored.
+  """
+  vehicleByChassisNumber(chassisNumber: String!): Vehicle
+
+  """
   The vehicles registered to the owner with this NIC; empty if there are none.
   """
   vehicles(ownerNic: ID!): [Vehicle!]!
@@ -63,11 +73,18 @@ type Query {
 
 """A registered vehicle."""
 type Vehicle {
+  """The number on the vehicle's plates, such as CEN-4821."""
   registrationNumber: String!
+
+  """The 17-character vehicle identification number (VIN) on the chassis."""
+  chassisNumber: String!
   make: String!
   model: String!
   yearOfManufacture: Int!
   vehicleClass: VehicleClass!
+
+  """The NIC of the registered owner."""
+  ownerNic: ID!
 }
 
 """A vehicle class, such as B for a motor car."""
@@ -85,27 +102,47 @@ The vehicles registered to Suresh Fernando:
 curl -sS http://localhost:8084/graphql \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: demo-vehicle-registry-api-key' \
-  --data '{"query": "query($nic: ID!) { vehicles(ownerNic: $nic) { registrationNumber make model yearOfManufacture vehicleClass { code name } } }", "variables": {"nic": "FL-4829105736"}}'
+  --data '{"query": "query($nic: ID!) { vehicles(ownerNic: $nic) { registrationNumber chassisNumber make model yearOfManufacture vehicleClass { code name } } }", "variables": {"nic": "FL-4829105736"}}'
 ```
 
 ```json
 {"data": {"vehicles": [
-  {"registrationNumber": "CEN-4821", "make": "Toyota", "model": "Corolla", "yearOfManufacture": 2019, "vehicleClass": {"code": "B", "name": "Motor car"}},
-  {"registrationNumber": "CEN-7305", "make": "Honda", "model": "CB500X", "yearOfManufacture": 2021, "vehicleClass": {"code": "A", "name": "Motorcycle"}}
+  {"registrationNumber": "CEN-4821", "chassisNumber": "FY2DV1MCXCE0819U9", "make": "Toyota", "model": "Corolla", "yearOfManufacture": 2019, "vehicleClass": {"code": "B", "name": "Motor car"}},
+  {"registrationNumber": "CEN-7305", "chassisNumber": "SH25ATSNMZGSCG5SF", "make": "Honda", "model": "CB500X", "yearOfManufacture": 2021, "vehicleClass": {"code": "A", "name": "Motorcycle"}}
 ]}}
 ```
 
-One vehicle by its registration number:
+One vehicle by its registration number, with its owner's NIC:
 
 ```bash
 curl -sS http://localhost:8084/graphql \
   -H 'Content-Type: application/json' \
   -H 'X-API-Key: demo-vehicle-registry-api-key' \
-  --data '{"query": "query($number: String!) { vehicle(registrationNumber: $number) { make model yearOfManufacture } }", "variables": {"number": "CEN-4821"}}'
+  --data '{"query": "query($number: String!) { vehicle(registrationNumber: $number) { chassisNumber make model ownerNic } }", "variables": {"number": "CEN-4821"}}'
 ```
 
 ```json
-{"data": {"vehicle": {"make": "Toyota", "model": "Corolla", "yearOfManufacture": 2019}}}
+{"data": {"vehicle": {"chassisNumber": "FY2DV1MCXCE0819U9", "make": "Toyota", "model": "Corolla", "ownerNic": "FL-4829105736"}}}
+```
+
+One vehicle by its chassis number:
+
+```bash
+curl -sS http://localhost:8084/graphql \
+  -H 'Content-Type: application/json' \
+  -H 'X-API-Key: demo-vehicle-registry-api-key' \
+  --data '{"query": "query($number: String!) { vehicleByChassisNumber(chassisNumber: $number) { registrationNumber make model ownerNic } }", "variables": {"number": "FY2DV1MCXCE0819U9"}}'
+```
+
+```json
+{"data": {"vehicleByChassisNumber": {"registrationNumber": "CEN-4821", "make": "Toyota", "model": "Corolla", "ownerNic": "FL-4829105736"}}}
+```
+
+A number that isn't registered gives `null`. With `AAAAAAAAAAAAAAAAA` as the
+chassis number, the same request returns:
+
+```json
+{"data": {"vehicleByChassisNumber": null}}
 ```
 
 ## Mock Data
@@ -113,18 +150,22 @@ curl -sS http://localhost:8084/graphql \
 `mock_data.json` lists each vehicle with its owner's NIC. The owners are the
 sample people in the Identity and Civil Registries' mock data:
 
-| Owner           | NIC             | Vehicles                                                                                    |
-| --------------- | --------------- | ------------------------------------------------------------------------------------------- |
-| Suresh Fernando | `FL-4829105736` | `CEN-4821` Toyota Corolla 2019 (B, Motor car); `CEN-7305` Honda CB500X 2021 (A, Motorcycle) |
-| Gomesh Fernando | `FL-6081734925` | `NOR-1187` Nissan Leaf 2022 (B, Motor car)                                                  |
-| Naresh Fernando | `FL-2954817360` | `SOU-6402` Isuzu D-Max 2017 (C1, Light goods vehicle)                                       |
-| Ramesh Fernando | `FL-7316048259` | none                                                                                        |
-| Dinesh Fernando | `FL-3647209158` | `WES-2958` Suzuki Swift 2020 (B, Motor car)                                                 |
-| Mahesh Fernando | `FL-9172563804` | `HAR-5530` Toyota HiAce 2015 (D1, Minibus)                                                  |
+| Registration number | Chassis number      | Vehicle             | Class                   | Owner                             |
+| ------------------- | ------------------- | ------------------- | ----------------------- | --------------------------------- |
+| `CEN-4821`          | `FY2DV1MCXCE0819U9` | Toyota Corolla 2019 | B, Motor car            | Suresh Fernando (`FL-4829105736`) |
+| `CEN-7305`          | `SH25ATSNMZGSCG5SF` | Honda CB500X 2021   | A, Motorcycle           | Suresh Fernando (`FL-4829105736`) |
+| `NOR-1187`          | `W2A8FY19D4284C7N2` | Nissan Leaf 2022    | B, Motor car            | Gomesh Fernando (`FL-6081734925`) |
+| `SOU-6402`          | `0TT708PDM7UEG5NEB` | Isuzu D-Max 2017    | C1, Light goods vehicle | Naresh Fernando (`FL-2954817360`) |
+| `WES-2958`          | `AMBC21U2MMXUWH847` | Suzuki Swift 2020   | B, Motor car            | Dinesh Fernando (`FL-3647209158`) |
+| `HAR-5530`          | `2VWVM6SWGE9VMHVEH` | Toyota HiAce 2015   | D1, Minibus             | Mahesh Fernando (`FL-9172563804`) |
 
-Registration numbers are three letters and four digits, so they never look like
-a NIC. Edits to `mock_data.json` take effect without a restart. If an edited
-file can't be loaded, the service keeps the last good data and logs a warning.
+Ramesh Fernando (`FL-7316048259`) owns no vehicle.
+
+Registration numbers are three letters and four digits. Chassis numbers are
+fictional: 17 characters from the VIN alphabet in ISO 3779, which is digits and
+capital letters except I, O and Q. Neither looks like a NIC. Edits to
+`mock_data.json` take effect without a restart. If an edited file can't be
+loaded, the service keeps the last good data and logs a warning.
 
 ## Tests
 
@@ -133,8 +174,9 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests send the queries the Orchestration Engine sends, and check the API
-key, both lookups and the mock data.
+The tests send each lookup in the form the Orchestration Engine sends, and
+check the API key, the three lookups, the mock data, and that the schema in
+this README matches the code.
 
 ## Releasing a New Image
 

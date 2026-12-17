@@ -209,11 +209,11 @@ Provides birth and civil registration data:
 **Schema ID**: `vehicle-registry-v1`
 
 Provides vehicle registration data:
-- One vehicle, by its registration number
+- One vehicle, by its registration number or chassis number
 - The vehicles registered to an owner, by NIC
-- Each vehicle's registration number, make, model, year of manufacture and class
+- Each vehicle's registration number, chassis number, make, model, year of manufacture, class and owner's NIC
 
-**Status**: The exchange doesn't route queries to it yet. OpenNDX 0.7, which this stack runs, requires a NIC in every query, so a lookup by registration number can't go through the Orchestration Engine.
+**Status**: The exchange doesn't route queries to it yet. OpenNDX 0.7, which this stack runs, requires a NIC in every query, so a lookup by registration or chassis number can't go through the Orchestration Engine.
 
 **Location**: `members/vehicle-registry/data-sources/vehicle-registry-api/`
 

@@ -430,33 +430,14 @@ type BirthInfo {
 - **Authentication**: API Key (`X-API-Key`)
 - **Schema ID**: `vehicle-registry-v1`
 
-**Data Model**:
-```graphql
-type Query {
-  vehicle(registrationNumber: String!): Vehicle   # null if none is registered
-  vehicles(ownerNic: ID!): [Vehicle!]!            # [] if the owner has none
-}
-
-type Vehicle {
-  registrationNumber: String!
-  make: String!
-  model: String!
-  yearOfManufacture: Int!
-  vehicleClass: VehicleClass!
-}
-
-type VehicleClass {
-  code: String!
-  name: String!
-}
-```
+**Data Model**: one vehicle by its registration number or chassis number, and the vehicles registered to an owner by NIC. [The service's README](members/vehicle-registry/data-sources/vehicle-registry-api/README.md#graphql-schema) has the schema.
 
 **Integration Pattern**: Native GraphQL
 - Direct GraphQL endpoint
 - No adapter required
 - API key checked on every GraphQL request
 
-**Status**: The exchange doesn't route queries to it yet. OpenNDX 0.7, which this stack runs, requires a NIC in every query, so a lookup by registration number can't go through the Orchestration Engine.
+**Status**: The exchange doesn't route queries to it yet. OpenNDX 0.7, which this stack runs, requires a NIC in every query, so a lookup by registration or chassis number can't go through the Orchestration Engine.
 
 **Endpoints**:
 - GraphQL: `http://localhost:8084/graphql`

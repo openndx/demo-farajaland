@@ -1,5 +1,6 @@
 """Mock Vehicle Registry: a GraphQL API that looks up registered vehicles by
-registration number or by owner NIC. Callers send an API key in X-API-Key."""
+registration number, by chassis number or by owner NIC. Callers send an API
+key in X-API-Key."""
 
 import os
 import secrets
@@ -24,7 +25,14 @@ class Query:
         "Case and surrounding spaces are ignored."
     )
     def vehicle(self, info: strawberry.Info, registration_number: str) -> Vehicle | None:
-        return info.context["store"].get(registration_number)
+        return info.context["store"].find_by_registration_number(registration_number)
+
+    @strawberry.field(
+        description="The vehicle with this chassis number, or null if none is registered. "
+        "Case and surrounding spaces are ignored."
+    )
+    def vehicle_by_chassis_number(self, info: strawberry.Info, chassis_number: str) -> Vehicle | None:
+        return info.context["store"].find_by_chassis_number(chassis_number)
 
     @strawberry.field(description="The vehicles registered to the owner with this NIC; empty if there are none.")
     def vehicles(self, info: strawberry.Info, owner_nic: strawberry.ID) -> list[Vehicle]:
