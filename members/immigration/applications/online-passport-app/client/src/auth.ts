@@ -24,10 +24,12 @@ export async function createFudiUserManager(): Promise<UserManager> {
     redirectUri: `${window.location.origin}/apply`,
     postLogoutRedirectUri: window.location.origin,
     scopes: ['openid', 'profile', 'email', 'nic'],
+    // Keeps the page that only redirects to FUDI out of the tab's history, so that Back leaves FUDI
+    userSettings: { redirectMethod: 'replace' },
   });
 }
 
-export interface Citizen {
+interface Citizen {
   nic: string;
   email?: string;
   fullName: string;

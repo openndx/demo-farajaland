@@ -13,11 +13,6 @@ export function Header() {
     const {signoutRedirect} = useAuth();
     const citizen = useCitizen();
 
-    const signOut = () => {
-        sessionStorage.removeItem("submitted_application");
-        void signoutRedirect();
-    };
-
     return (
         <header className="bg-white border-b border-border shadow-sm">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -56,7 +51,7 @@ export function Header() {
                                     <User className="h-4 w-4 mr-2"/>
                                     {citizen.fullName}
                                 </span>
-                                <Button variant="ghost" size="sm" onClick={signOut}>
+                                <Button variant="ghost" size="sm" onClick={() => signoutRedirect()}>
                                     <LogOut className="h-4 w-4 mr-2"/>
                                     Sign out
                                 </Button>
@@ -64,7 +59,7 @@ export function Header() {
                         ) : (
                             <Button variant="ghost" size="sm" asChild>
                                 {/* The form starts the sign-in. A full page load makes it try again after an error. */}
-                                <a href="/apply" className="flex items-center">
+                                <a href="/apply">
                                     <User className="h-4 w-4 mr-2"/>
                                     Sign in
                                 </a>
