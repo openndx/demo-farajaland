@@ -47,10 +47,7 @@ inboundAuthConfig:
             - nic
             - email
             - given_name
+      # email and profile are standard scopes, so only nic needs a mapping.
       scopeClaims:
         nic:
           - nic
-        email:
-          - email
-        profile:
-          - given_name
