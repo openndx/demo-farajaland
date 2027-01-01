@@ -22,7 +22,7 @@ docker compose -f fudi/compose.yml up -d --wait fudi
 
 [`deployment.yaml`](deployment.yaml) is FUDI's configuration. It sets where FUDI serves, over plain HTTP, and leaves the rest to ThunderID's defaults.
 
-**The port is open on every interface, with the console on it.** The exchange's ThunderID runs in a container outside FUDI's network, and calls FUDI at `host.docker.internal:8091`. On Linux, that address doesn't reach a port that is open on `127.0.0.1` only.
+**The port is open on every interface, with the console on it.** The exchange's ThunderID and the passport app's server run in containers outside FUDI's network, and call FUDI at `host.docker.internal:8091`. On Linux, that address doesn't reach a port that is open on `127.0.0.1` only.
 
 ## Settings
 
