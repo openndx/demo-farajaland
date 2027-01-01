@@ -59,7 +59,8 @@ Each member's tests run in its folder, as [CI](.github/workflows/ci.yml) runs th
 
 Before you push, also run the checks that match your change:
 
-- `docker compose -f ndx/compose.yml config --quiet` when you change `ndx/compose.yml` or `ndx/.env`.
+- `docker compose -f ndx/compose.yml config --quiet` when you change `ndx/compose.yml` or `ndx/.env`, and the same for `fudi/`.
+- `scripts/check-citizen-sign-in.sh` when you change FUDI's or ThunderID's configuration ([how to run it](fudi/README.md#check-the-sign-in)).
 - `make docs-check` when you change a Markdown file or a diagram. It runs markdownlint, the lychee link check, Vale and the diagram check, as CI does. `make mdlint-fix` fixes most markdownlint findings, and aligns the tables with Prettier.
 
 ## Making Changes
@@ -81,8 +82,8 @@ These rules cover the Markdown docs, the API specifications and code comments.
 - **Check each statement against the code.** If the code is wrong, file an issue rather than documenting the intended behavior as if it had shipped.
 - **Cover errors, defaults, limits and empty input**, not only the usual case.
 - **State each fact once**, where it is defined, and link to it from elsewhere. A copy goes out of date when the source changes; a one-line summary with a link is fine.
-  - Versions are defined in `ndx/compose.yml`, `ndx/.env`, `Ballerina.toml`, `requirements.txt` and `package.json`.
-  - Settings are defined in `ndx/.env`, whose comments describe them.
+  - Versions are defined in `ndx/compose.yml`, `ndx/.env`, `fudi/.env`, `Ballerina.toml`, `requirements.txt` and `package.json`.
+  - Settings are defined in `ndx/.env`, and FUDI's in `fudi/.env`, whose comments describe them.
   - A member service's API is defined in its README and specification.
 - **Write simply:** short sentences, plain words, and exact names, codes and values.
 - **Use one term for each concept**, such as data integrator, access grant or consent, and define it where it first appears.
@@ -113,7 +114,7 @@ Draw a diagram in Mermaid, in a ` ```mermaid ` block. GitHub renders it, and it 
   - `management` is for OpenNDX's Portal Backend and `ondx`, which this stack doesn't run.
   - `gateway` is for the API gateway in front of OpenNDX.
 
-  Any other box, such as a citizen, a consumer app, a data provider, PostgreSQL or ThunderID, gets no class. Only the borders take the colour, besides the subject's fill, so the boxes read in light and dark mode.
+  Any other box, such as a citizen, a consumer app, a data provider, PostgreSQL, ThunderID or FUDI, gets no class. Only the borders take the colour, besides the subject's fill, so the boxes read in light and dark mode.
 
 - Draw a request as a solid arrow (`-->`), and identity or audit traffic, such as tokens, keys and audit records, as a dotted one (`-.->`). The labels and line styles must say everything the colours do, so a reader who can't see colour misses nothing.
 - Describe the diagram in an `accDescr:` line, right after the line that names the diagram type, for screen readers.
@@ -140,7 +141,7 @@ These rules cover code, configuration and tests. Reviewers, including CodeRabbit
 - **Fix the root cause.** Change what causes a problem, not its symptom: no special case for one input, no retry or sleep that hides a race, and no ignored error. If the cause can't be fixed in the same pull request, file an issue and link it.
 - **No hacks.** No commented-out or dead code, copied logic, magic values or global mutable state. A disabled check or a skipped test needs a comment that says why.
 - **Keep concerns separate.** Request handling, the rules and the data each stay in their own place. Code for a specific vendor stays behind an interface.
-- **Configure, don't hardcode.** Read anything that can differ between deployments, such as a URL, port, timeout, credential or identifier, from configuration, with its default documented. For the stack, that is `ndx/.env`.
+- **Configure, don't hardcode.** Read anything that can differ between deployments, such as a URL, port, timeout, credential or identifier, from configuration, with its default documented. For the stack, that is `ndx/.env`, and for FUDI, `fudi/.env`.
 - **Stay country-agnostic.** Code, configuration, tests and docs use no real country's names, ID formats, currencies, laws or other terms. Examples and sample data use Farajaland, a fictional country, whose NICs are `FL-` and 10 digits. The copyright holder's name in a license header is fine.
 - **Fail closed.** When authentication, authorization or a consent check fails or errors, deny the request.
 - **Validate input at the edge.** Reject a malformed or incomplete request before anything is written. Take the caller's identity from the verified token, not from the request.
@@ -214,7 +215,7 @@ When you open the pull request:
 - Fill in the [pull request template](.github/pull_request_template.md), which GitHub adds to the description when you open the pull request in the browser. Keep every section. Where a section does not apply, say so, for example: "Not applicable; no UI changes."
 - Under Related Issues, use `Closes #<n>` or `Fixes #<n>` to close the issue when the pull request is merged, or `Related to #<n>` to link it without closing it.
 - Under Deployment Notes, say what someone who runs the demo must do because of the change, or say that there is nothing. Examples:
-  - remove the volumes with `docker compose down -v` in `ndx/`;
+  - remove the volumes with `docker compose down -v` in `ndx/` or `fudi/`;
   - change a setting in `ndx/.env`;
   - pull a new member image.
 
@@ -224,12 +225,13 @@ When you open the pull request:
 
 - **Scripts, Compose and mock data:**
   - every shell script parses, and passes ShellCheck at warning level;
-  - `ndx/compose.yml` is valid;
+  - `ndx/compose.yml` and `fudi/compose.yml` are valid;
   - each `mock_data.json` is valid JSON.
 - **Diagram Check:** each diagram's `.svg` is up to date.
 - **API gateway configuration and routes:**
   - each route file reads only the variables its list allows;
   - the gateway starts from `ndx/compose.yml` and loads every route.
+- **Citizen sign-in through FUDI:** FUDI and ThunderID start from their Compose files, and a demo citizen signs in through both.
 - **Identity Registry Adapter tests**, **Civil Registry tests** and **Vehicle Registry tests:** the commands in [Running Tests and Checks](#running-tests-and-checks).
 - **Build:** each member image and the `migrate` image builds from its Dockerfile, without being pushed.
 

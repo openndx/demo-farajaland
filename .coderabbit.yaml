@@ -41,12 +41,13 @@ reviews:
         (CONTRIBUTING.md, Code Rules). Farajaland, a fictional country, is fine,
         including its sample data such as its NICs (FL- and 10 digits), and so is
         the copyright holder's name in a license header.
-    - path: "ndx/**"
+    - path: "{ndx,fudi}/**"
       instructions: >-
-        Settings come from ndx/.env, with their defaults documented there: a value
-        that differs between deployments isn't hardcoded in compose.yml, a
-        configuration file or a script. A port that only this machine needs binds
-        to 127.0.0.1.
+        Settings come from the .env file in the same folder, with their defaults
+        documented there: a value that differs between deployments isn't hardcoded
+        in compose.yml, a configuration file or a script. A port that only this
+        machine needs binds to 127.0.0.1. Citizens' accounts stay in fudi/, and
+        the exchange's clients and users in ndx/.
     - path: "ndx/config/gateway/**"
       instructions: >-
         Every route checks a token with jwt-auth, except ThunderID's token
@@ -94,7 +95,7 @@ reviews:
         uses_linked_issues: false
         instructions: >-
           Pass unless the pull request changes behavior that a Markdown doc
-          describes, such as a setting in ndx/.env or its default, a port, a
+          describes, such as a setting in an .env file or its default, a port, a
           route, a command or a script's output, without updating that doc. Name
           the doc and the statement that is now wrong.
   tools:

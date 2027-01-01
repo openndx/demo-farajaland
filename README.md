@@ -5,7 +5,8 @@
 Farajaland is a demo of [OpenNDX](https://github.com/openndx/openndx), an open-source data exchange platform by Lanka Software Foundation, deployed for a fictional country.
 
 - **What runs.** The exchange runs in Docker Compose. It serves data from two member organizations, the Identity Registry and the Civil Registry, to a third, the Immigration Department, whose online passport application fills itself in with a citizen's details once the citizen consents. A fourth member, the Vehicle Registry, isn't connected to the exchange.
-- **Demo data.** All the data is fictional, and the secrets in [`ndx/.env`](ndx/.env) are local demo values.
+- **Who signs in.** Citizens sign in with their Farajaland Unique Digital Identity (FUDI), from an identity provider of its own outside the exchange.
+- **Demo data.** All the data is fictional, and the secrets in [`ndx/.env`](ndx/.env) and [`fudi/.env`](fudi/.env) are local demo values.
 - **Version.** [`ndx/compose.yml`](ndx/compose.yml) pins the OpenNDX version the stack runs.
 
 ## Members
@@ -22,7 +23,7 @@ Farajaland is a demo of [OpenNDX](https://github.com/openndx/openndx), an open-s
 Suresh Fernando, a citizen, applies for a passport online.
 
 1. The passport app asks the exchange for his details in one GraphQL query.
-2. The first answer asks for his consent, which he gives in the Consent Portal after he signs in.
+2. The first answer asks for his consent, which he gives in the Consent Portal after he signs in with FUDI.
 3. The next answer has his details from both registries, and the form fills itself in.
 
 [The walkthrough](docs/WALKTHROUGH.md) takes you through it, and [Architecture](docs/ARCHITECTURE.md) shows what happens inside.

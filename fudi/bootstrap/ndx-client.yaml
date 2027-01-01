@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# The client the NDX's ThunderID signs citizens in with. Its other half is the
+# connection in ndx/config/thunderid/bootstrap/08-fudi-login.yaml.
+#
+# Citizens see FUDI's own page (sign-in-flow.yaml), in its own look (theme.yaml).
+# They can't sign up or reset a password: a real citizen gets an account through
+# enrollment, and the demo has no mail server to send a reset link.
+resource_type: application
+id: 01900000-0000-7000-8000-0000000000b0
+name: National Data Exchange
+description: Signs citizens in to the NDX through FUDI
+type: fullstack
+ouId: 01900000-0000-7000-8000-000000000001
+themeId: 01900000-0000-7000-8000-0000000000c0
+authFlowId: 01900000-0000-7000-8000-0000000000c1
+isRegistrationFlowEnabled: false
+isRecoveryFlowEnabled: false
+allowedUserTypes:
+  - Citizen
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: NDX
+      clientSecret: "{{ .NDX_CLIENT_SECRET }}"
+      redirectUris:
+        - "{{ .NDX_CALLBACK_URL }}"
+      grantTypes:
+        - authorization_code
+      responseTypes:
+        - code
+      # ThunderID, as the client, sends its secret in the request body and no
+      # PKCE verifier.
+      tokenEndpointAuthMethod: client_secret_post
+      pkceRequired: false
+      publicClient: false
+      # The NDX reads the citizen from the ID token, as soon as it is issued. A
+      # claim is in it only if it is in userAttributes and in a requested scope.
+      token:
+        accessToken:
+          userConfig:
+            validityPeriod: 300
+        idToken:
+          validityPeriod: 300
+          userAttributes:
+            - nic
+            - email
+            - given_name
+            - family_name
+      scopeClaims:
+        nic:
+          - nic
+        email:
+          - email
+        profile:
+          - given_name
+          - family_name

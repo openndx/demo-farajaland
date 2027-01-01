@@ -106,7 +106,7 @@ services:
   # Stage A: seed the ThunderID image's bundled SQLite DB files into a named
   # volume so thunderid-setup/thunderid see a writable copy.
   thunderid-db-init:
-    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.1}
+    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.2}
     container_name: thunderid-db-init-${ENVIRONMENT:-local}
     # Seed only when the volume is empty. Recreating this container (e.g. after
     # an unrelated env var change) must never overwrite an already-populated
@@ -125,16 +125,16 @@ services:
   # /opt/thunderid/bootstrap: the image's 01-default-resources.yaml (default OU,
   # Person user type, Administrator role, Console app) plus our mounted files -
   # the ADMIN_CLI M2M client (used by init.sh to mint management tokens), the
-  # consent-portal SPA client, CORS, the OE resource server and the Citizen
-  # user type. Import is upsert-safe, so re-running is a no-op.
+  # consent-portal SPA client, CORS, the OE resource server, the Citizen user
+  # type and the sign-in through FUDI. Import is upsert-safe, so re-running is a
+  # no-op.
   #
-  # Neither the passport app's M2M client nor the demo citizen user are here -
-  # they're a data-consumer application and a citizen, not exchange
-  # infrastructure, so init.sh registers both separately at runtime via
-  # ThunderID's /import API once the server is up (see
-  # config/thunderid/data-consumers/ and config/thunderid/demo-citizens/).
+  # The passport app's M2M client is not here: it is a data-consumer application,
+  # not exchange infrastructure, so init.sh registers it separately at runtime
+  # via ThunderID's /import API once the server is up (see
+  # config/thunderid/data-consumers/). Citizens' accounts are in FUDI (fudi/).
   thunderid-setup:
-    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.1}
+    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.2}
     container_name: thunderid-setup-${ENVIRONMENT:-local}
     command: ./setup.sh
     depends_on:
@@ -147,6 +147,9 @@ services:
       - DIRECT_AUTH_SECRET=${DIRECT_AUTH_SECRET:-1234}
       - CONSENT_PORTAL_URL=${CONSENT_PORTAL_URL:-http://localhost:5173}
       - OE_AUDIENCE=${OE_AUDIENCE:-http://api.openndx.local}
+      - FUDI_URL=${FUDI_URL:-http://localhost:8091}
+      - FUDI_INTERNAL_URL=${FUDI_INTERNAL_URL:-http://host.docker.internal:8091}
+      - FUDI_CLIENT_SECRET=${FUDI_CLIENT_SECRET:-1234}
       - PUBLIC_URL=${IDP_BASE_URL:-http://localhost:8090}
       - PORT=${IDP_PORT:-8090}
       - HOSTNAME=0.0.0.0
@@ -169,12 +172,13 @@ services:
       - ./config/thunderid/bootstrap/05-cors.yaml:/opt/thunderid/bootstrap/05-cors.yaml
       - ./config/thunderid/bootstrap/06-oe-resource.yaml:/opt/thunderid/bootstrap/06-oe-resource.yaml
       - ./config/thunderid/bootstrap/07-citizen-user-type.yaml:/opt/thunderid/bootstrap/07-citizen-user-type.yaml
+      - ./config/thunderid/bootstrap/08-fudi-login.yaml:/opt/thunderid/bootstrap/08-fudi-login.yaml
     restart: "no"
     networks:
       - exchange-network
 
   thunderid:
-    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.1}
+    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.2}
     container_name: thunderid-${ENVIRONMENT:-local}
     depends_on:
       thunderid-setup:
@@ -202,6 +206,9 @@ services:
       - thunderid-certs:/opt/thunderid/config/certs:ro
       - thunderid-secrets:/opt/thunderid/config/secrets:ro
       - ./config/thunderid/deployment.yaml:/opt/thunderid/deployment.yaml
+    # FUDI runs outside this stack, on a host port (FUDI_INTERNAL_URL).
+    extra_hosts:
+      - host.docker.internal:host-gateway
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:${IDP_PORT:-8090}/health/readiness || exit 1"]
       interval: 5s

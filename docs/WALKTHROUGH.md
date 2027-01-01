@@ -6,13 +6,13 @@ Follow a passport application that fills itself in from the exchange. You sign i
 
 - **The stack.** Start it with `./init.sh`, as [SETUP.md](SETUP.md) describes. The addresses below use the default ports from `ndx/.env`.
 - **A browser** on the same machine that allows pop-ups from <http://localhost:3000>, since the app opens the Consent Portal in a new tab. A private window keeps an earlier sign-in from being reused.
-- **The demo citizen's password.** It is `MOCK_USER_PASSWORD` in [`ndx/.env`](../ndx/.env), which `init.sh` prints when it starts.
+- **The demo citizen's password.** It is `MOCK_USER_PASSWORD` in [`fudi/.env`](../fudi/.env), which `init.sh` prints when it starts.
 - **No approved consent.** If the volumes were kept from an earlier run (`CLEAN_START=false`), an approval may still be valid, and **Load My Details** then fills in the form without asking. Revoke it first, as step 5 describes.
 - **Bash, for the commands.** Run them from the repository root. Those that read a setting use `scripts/settings.sh`, which reads it as `init.sh` does: from your shell if it's set there, otherwise from `ndx/.env`.
 
 ## 1. Sign In to the Passport App
 
-Open <http://localhost:3000/login>. The sign-in is a mock that calls no identity provider, and the FUDI number and the one-time code are filled in. Click **Continue**, then **Complete Login**. The application form opens for Suresh Fernando, whose NIC is `FL-4829105736`.
+Open <http://localhost:3000/login>. The sign-in is a mock that calls no identity provider, [FUDI](../fudi/README.md) included, and the FUDI number and the one-time code are filled in. Click **Continue**, then **Complete Login**. The application form opens for Suresh Fernando, whose NIC is `FL-4829105736`.
 
 ## 2. Ask for Your Details
 
@@ -20,7 +20,7 @@ On the form, click **Load My Details**. The app asks the exchange for Suresh's d
 
 ## 3. Sign In to the Consent Portal
 
-In the new tab, click **Sign In**. On ThunderID's sign-in page, enter the username `suresh` and the demo citizen's password, then click **Sign In**. The Consent Portal shows the request: `passport-app` is requesting access to the ten fields of the query, by their display names, such as Full Name and Birth Date.
+In the new tab, click **Sign In**. The portal sends you to FUDI, where citizens' accounts are. On FUDI's sign-in page, enter the username `suresh` and the demo citizen's password, then click **Sign In**. The Consent Portal shows the request: `passport-app` is requesting access to the ten fields of the query, by their display names, such as Full Name and Birth Date.
 
 ## 4. Approve
 

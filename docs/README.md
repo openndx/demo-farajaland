@@ -10,7 +10,8 @@ Farajaland runs OpenNDX for a fictional country. A citizen's passport applicatio
 ## Run Farajaland
 
 - [API gateway](../ndx/config/gateway/README.md): its routes, settings and HTTPS listener, and what changes in production.
-- [ThunderID](../ndx/config/thunderid/README.md): the identity provider, and the clients and users it holds.
+- [ThunderID](../ndx/config/thunderid/README.md): the exchange's identity provider, the clients it holds, and how citizens sign in.
+- [FUDI](../fudi/README.md): the citizens' identity provider, the demo citizens, and the sign-in page.
 - [Database migrations](../ndx/migrations/README.md): the databases, and the demo field policies and grants.
 - [Member services](../members/README.md): running the member services, and releasing their images.
 
@@ -33,7 +34,7 @@ Farajaland runs OpenNDX for a fictional country. A citizen's passport applicatio
 | Online passport app       | [README](../members/immigration/applications/online-passport-app/README.md)             | [Endpoints](../members/immigration/applications/online-passport-app/README.md#endpoints)                       |
 
 - [The consumer schema](../ndx/schema.graphql) maps each field the exchange serves to a provider's field.
-- [The settings](../ndx/.env) have a comment on each one.
+- The settings, [the exchange's](../ndx/.env) and [FUDI's](../fudi/.env), have a comment on each one.
 
 ## Contribute
 

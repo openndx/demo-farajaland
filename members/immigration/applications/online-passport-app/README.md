@@ -9,7 +9,7 @@ The app has two parts, each with its versions in its own `package.json`:
 
 ## How It Uses the Exchange
 
-1. **Sign-in is a mock.** The FUDI number (`3434 3434 3434`) and the one-time code (`232323`) are filled in, and no identity provider is called. The app stores a fixed applicant, Suresh Fernando, NIC `FL-4829105736`, in the browser's local storage as `fudi_user`. `/apply` sends a visitor without it to `/login`.
+1. **Sign-in is a mock.** The FUDI number (`3434 3434 3434`) and the one-time code (`232323`) are filled in, and no identity provider is called, [FUDI](../../../../fudi/README.md) included. The app stores a fixed applicant, Suresh Fernando, NIC `FL-4829105736`, in the browser's local storage as `fudi_user`. `/apply` sends a visitor without it to `/login`.
 2. **Load My Details** sends the `GetPersonInfo` query for that NIC to the server's `POST /api/graphql`. The query asks for:
    - `fullName`, `name`, `otherNames`, `address`, `profession`, `dateOfBirth` and `sex`;
    - `birthInfo` (`birthRegistrationNumber`, `birthPlace`, `district`).

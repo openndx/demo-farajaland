@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# ============================================================================
+# Declarative bootstrap resource: citizens sign in through FUDI, the separate
+# ThunderID that holds their accounts (fudi/). The Consent Portal's client
+# (04-consent-portal.yaml) uses the flow below. FUDI's half of the connection
+# is fudi/bootstrap/ndx-client.yaml.
+#
+# The browser opens FUDI at FUDI_URL. This ThunderID calls it from inside its
+# container, at FUDI_INTERNAL_URL (both in ndx/.env).
+#
+# ThunderID ignores a key it doesn't know. The keys under attributeConfiguration
+# mix snake_case and camelCase because ThunderID's own model does.
+resource_type: connection
+id: 01900000-0000-7000-8000-0000000000f0
+name: FUDI
+description: Farajaland Unique Digital Identity, where citizens sign in
+type: oidc
+clientId: NDX
+clientSecret: "{{ .FUDI_CLIENT_SECRET }}"
+# FUDI returns the citizen to the sign-in page, not to ThunderID's usual
+# /gate/callback. That page treats a tab opened by another page as a login
+# pop-up: it hands the code to the page that opened it and stops. The passport
+# app opens the Consent Portal in such a tab. The sign-in page accepts the code
+# itself, and ThunderID rejects a code from another sign-in, because the nonce in
+# FUDI's token doesn't match.
+redirectUri: "{{ .PUBLIC_URL }}/gate/signin"
+scopes:
+  - openid
+  - profile
+  - email
+  - nic
+issuer: "{{ .FUDI_URL }}"
+authorizationEndpoint: "{{ .FUDI_URL }}/oauth2/authorize"
+tokenEndpoint: "{{ .FUDI_INTERNAL_URL }}/oauth2/token"
+userInfoEndpoint: "{{ .FUDI_INTERNAL_URL }}/oauth2/userinfo"
+# Required: without it, ThunderID doesn't check the signature on FUDI's token.
+jwksEndpoint: "{{ .FUDI_INTERNAL_URL }}/oauth2/jwks"
+attributeConfiguration:
+  user_type_resolution:
+    default: Citizen
+  user_type_attribute_mappings:
+    - user_type: Citizen
+      attributes:
+        - external_attribute: nic
+          local_attribute: nic
+        - external_attribute: email
+          local_attribute: email
+        - external_attribute: given_name
+          local_attribute: given_name
+        - external_attribute: family_name
+          local_attribute: family_name
+  # Empty on purpose. Left out, ThunderID may link a citizen to any account here
+  # with the same email, such as an NDX member's.
+  accountLinking:
+    attributes: []
+  # The attributes stay with the sign-in, for its tokens, and out of the
+  # citizen's record.
+  sync:
+    attributes: session_only
+---
+# Sends the citizen straight to FUDI, with no page of its own. At a citizen's
+# first sign-in, the provisioning step creates their record
+# (07-citizen-user-type.yaml).
+resource_type: flow
+id: 01900000-0000-7000-8000-0000000000f1
+name: FUDI Sign-in
+handle: fudi-sign-in
+flowType: AUTHENTICATION
+nodes:
+  - id: start
+    type: START
+    onSuccess: fudi_auth
+  - id: fudi_auth
+    type: TASK_EXECUTION
+    properties:
+      idpId: 01900000-0000-7000-8000-0000000000f0
+      allowAuthenticationWithoutLocalUser: true
+    executor:
+      name: OIDCAuthExecutor
+      inputs:
+        - ref: input_code
+          type: TEXT_INPUT
+          identifier: code
+          required: true
+    onSuccess: provisioning
+  - id: provisioning
+    type: TASK_EXECUTION
+    executor:
+      name: ProvisioningExecutor
+    onSuccess: authorization_check
+  - id: authorization_check
+    type: TASK_EXECUTION
+    executor:
+      name: AuthorizationExecutor
+    onSuccess: auth_assert
+  - id: auth_assert
+    type: TASK_EXECUTION
+    executor:
+      name: AuthAssertExecutor
+    onSuccess: end
+  - id: end
+    type: END
+---
+# The look of the NDX's own pages, which the citizen sees for a moment on the way
+# to FUDI and back, and when signing out. It matches the Consent Portal, which has
+# no dark mode. Without a theme, ThunderID fills these pages with its own product
+# panel.
+resource_type: theme
+id: 01900000-0000-7000-8000-0000000000f2
+handle: ndx
+displayName: NDX
+description: The NDX's pages around the sign-in through FUDI
+theme:
+  defaultColorScheme: light
+  colorSchemes:
+    light:
+      palette:
+        primary: {main: "#4f46e5"}
+  components:
+    MuiCssBaseline:
+      styleOverrides:
+        body:
+          backgroundAttachment: fixed
+          backgroundImage: "linear-gradient(to bottom right, #eff6ff, #e0e7ff)"

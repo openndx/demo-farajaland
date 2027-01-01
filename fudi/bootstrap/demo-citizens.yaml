@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# The demo citizens: everyone in the Identity Registry's mock data, with the NICs
+# that they have there and in the Civil Registry's. They share one password,
+# MOCK_USER_PASSWORD in fudi/.env. In a real deployment, citizens arrive through
+# enrollment.
+resource_type: user
+id: 01900000-0000-7000-8000-0000000000d1
+type: Citizen
+ouHandle: default
+attributes:
+  username: suresh
+  nic: FL-4829105736
+  email: suresh@ndx.fl
+  given_name: Suresh
+  family_name: Fernando
+credentials:
+  password: "{{ .MOCK_USER_PASSWORD }}"
+---
+resource_type: user
+id: 01900000-0000-7000-8000-0000000000d2
+type: Citizen
+ouHandle: default
+attributes:
+  username: gomesh
+  nic: FL-6081734925
+  email: gomesh@ndx.fl
+  given_name: Gomesh
+  family_name: Fernando
+credentials:
+  password: "{{ .MOCK_USER_PASSWORD }}"
+---
+resource_type: user
+id: 01900000-0000-7000-8000-0000000000d3
+type: Citizen
+ouHandle: default
+attributes:
+  username: naresh
+  nic: FL-2954817360
+  email: naresh@ndx.fl
+  given_name: Naresh
+  family_name: Fernando
+credentials:
+  password: "{{ .MOCK_USER_PASSWORD }}"
+---
+resource_type: user
+id: 01900000-0000-7000-8000-0000000000d4
+type: Citizen
+ouHandle: default
+attributes:
+  username: ramesh
+  nic: FL-7316048259
+  email: ramesh@ndx.fl
+  given_name: Ramesh
+  family_name: Fernando
+credentials:
+  password: "{{ .MOCK_USER_PASSWORD }}"
+---
+resource_type: user
+id: 01900000-0000-7000-8000-0000000000d5
+type: Citizen
+ouHandle: default
+attributes:
+  username: dinesh
+  nic: FL-3647209158
+  email: dinesh@ndx.fl
+  given_name: Dinesh
+  family_name: Fernando
+credentials:
+  password: "{{ .MOCK_USER_PASSWORD }}"
+---
+resource_type: user
+id: 01900000-0000-7000-8000-0000000000d6
+type: Citizen
+ouHandle: default
+attributes:
+  username: mahesh
+  nic: FL-9172563804
+  email: mahesh@ndx.fl
+  given_name: Mahesh
+  family_name: Fernando
+credentials:
+  password: "{{ .MOCK_USER_PASSWORD }}"

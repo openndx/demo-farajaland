@@ -4,9 +4,9 @@ How the Farajaland stack is put together: the services it runs, what each one ex
 
 ## Components
 
-![The local stack's services grouped by exposure. Open on every interface: the API gateway runtime, on 9081 (HTTP) and 9443 (HTTPS when enabled). The passport app gets its token and sends its GraphQL queries there, and the citizen's browser calls the consent API there. The gateway forwards to the Orchestration Engine, the Consent Engine and ThunderID, and gets its routes from the gateway controller. Open on this machine only: ThunderID (8090), where the browser signs in; the gateway controller (9180); the audit service (3001); and the Consent Portal (5173). No host port: the Orchestration Engine, Consent Engine, Policy Decision Point and PostgreSQL. The Orchestration Engine sends sub-queries to the data providers outside the stack: the Identity Registry Adapter, a data integrator in front of the Identity Registry's REST API, and the Civil Registry, which serves GraphQL itself.](diagrams/deployment.svg)
+![The local stack's services grouped by exposure. Open on every interface: the API gateway runtime, on 9081 (HTTP) and 9443 (HTTPS when enabled). The passport app gets its token and sends its GraphQL queries there, and the citizen's browser calls the consent API there. The gateway forwards to the Orchestration Engine, the Consent Engine and ThunderID, and gets its routes from the gateway controller. Open on this machine only: ThunderID (8090), which takes the browser's sign-in request; the gateway controller (9180); the audit service (3001); and the Consent Portal (5173). No host port: the Orchestration Engine, Consent Engine, Policy Decision Point and PostgreSQL. The Orchestration Engine sends sub-queries to the data providers outside the stack: the Identity Registry Adapter, a data integrator in front of the Identity Registry's REST API, and the Civil Registry, which serves GraphQL itself. Also outside it, and open on every interface, is FUDI (8091), the citizens' identity provider, a second ThunderID that holds their accounts. The browser signs in there, and ThunderID gets tokens and signing keys from it.](diagrams/deployment.svg)
 
-Of the exchange's services, only the API gateway's ports are open to the network. The gateway sends `POST /public/graphql` to the Orchestration Engine, the consent API to the Consent Engine, and token requests to ThunderID. The Consent Portal, ThunderID, the audit service and the gateway controller have ports on this machine only, and the rest have none. The Orchestration Engine calls the data providers on their own ports, not through the gateway. The diagram shows the default ports from `ndx/.env`.
+Of the exchange's services, only the API gateway's ports are open to the network. The gateway sends `POST /public/graphql` to the Orchestration Engine, the consent API to the Consent Engine, and token requests to ThunderID. The Consent Portal, ThunderID, the audit service and the gateway controller have ports on this machine only, and the rest have none. The Orchestration Engine calls the data providers on their own ports, not through the gateway. Citizens' accounts are outside the exchange, in FUDI, apart from the clients and users of the exchange's own ThunderID. The diagram shows the default ports from `ndx/.env`.
 
 | Component                 | What it does here                                                                                                                                        | Docs                                                                                     |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -15,16 +15,17 @@ Of the exchange's services, only the API gateway's ports are open to the network
 | Policy Decision Point     | Decides, field by field, whether an application may read a field and whether the owner's consent is needed                                               | [OpenNDX](https://github.com/openndx/openndx/blob/v0.7.0/cmd/pdp/README.md)              |
 | Consent Engine            | Keeps the consent records: it creates a pending one, and records the citizen's approval, denial or revocation                                            | [OpenNDX](https://github.com/openndx/openndx/blob/v0.7.0/cmd/ce/README.md)               |
 | Consent Portal            | Where citizens sign in to approve, deny or revoke consent                                                                                                | [OpenNDX](https://github.com/openndx/openndx/blob/v0.7.0/portals/apps/consent/README.md) |
-| ThunderID                 | The identity provider, which issues every token that the gateway and OpenNDX check                                                                       | [README](../ndx/config/thunderid/README.md)                                              |
+| ThunderID                 | The exchange's identity provider, which issues every token that the gateway and OpenNDX check                                                            | [README](../ndx/config/thunderid/README.md)                                              |
+| FUDI                      | The citizens' identity provider, outside the exchange: a second ThunderID, which holds their accounts and signs them in                                  | [README](../fudi/README.md)                                                              |
 | Audit service             | Stores the Orchestration Engine's audit records, and serves them at `/api/audit-logs` to callers with its `X-API-Key`                                    | [Argus](https://github.com/LSFLK/argus)                                                  |
 | PostgreSQL and `migrate`  | A database each for the Policy Decision Point, the Consent Engine and the audit service; `migrate` creates them and loads the demo data                  | [README](../ndx/migrations/README.md)                                                    |
 | Member services           | The data providers and the passport app, which run outside the exchange's Compose project                                                                | [README](../members/README.md)                                                           |
 
-Each image's version is pinned in [`ndx/compose.yml`](../ndx/compose.yml) or [`ndx/.env`](../ndx/.env). The OpenNDX and audit service images are built for `linux/amd64` only, so on other platforms, such as Apple silicon, Docker emulates them.
+Each image's version is pinned in [`ndx/compose.yml`](../ndx/compose.yml), [`ndx/.env`](../ndx/.env) or [`fudi/.env`](../fudi/.env). The OpenNDX and audit service images are built for `linux/amd64` only, so on other platforms, such as Apple silicon, Docker emulates them.
 
 ## What Is Exposed
 
-The stack opens to the network only what a production deployment makes public. In production the public endpoints sit behind the deployer's domain and TLS; here they are `localhost` ports, at the defaults in `ndx/.env`.
+The exchange opens to the network only what a production deployment makes public. In production the public endpoints sit behind the deployer's domain and TLS; here they are `localhost` ports, at the defaults in `ndx/.env`. FUDI and the member services are outside the exchange, and open their ports on every interface.
 
 | Component                                                                       | In production                                                                                           | Here                                                                                                                             |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,13 +35,15 @@ The stack opens to the network only what a production deployment makes public. I
 | Consent Portal                                                                  | Public, for citizens                                                                                    | `http://localhost:5173`, this machine only                                                                                       |
 | ThunderID sign-in (authorize, login, discovery, JWKS)                           | Public, for citizens signing in                                                                         | `http://localhost:8090`, this machine only                                                                                       |
 | ThunderID console and management APIs                                           | Internal, for operators                                                                                 | `http://localhost:8090`, this machine only                                                                                       |
+| FUDI sign-in (authorize, login, discovery, JWKS)                                | Public, for citizens signing in; not part of the exchange                                               | `http://localhost:8091`, all interfaces                                                                                          |
+| FUDI console and management APIs                                                | Internal, for FUDI's operators                                                                          | `http://localhost:8091`, all interfaces                                                                                          |
 | API gateway's management API (read-only)                                        | Internal, for operators                                                                                 | `http://localhost:9180`, this machine only                                                                                       |
 | Audit logs API (`/api/audit-logs`, needs `X-API-Key`)                           | Internal, for operators                                                                                 | `http://localhost:3001`, this machine only                                                                                       |
 | Orchestration Engine, Policy Decision Point, Consent Engine, PostgreSQL         | Internal                                                                                                | Docker network only; no host port                                                                                                |
 | Identity Registry API and adapter, Civil Registry API                           | On each provider's own network; the Orchestration Engine reaches the adapter and the Civil Registry API | Ports `9090`, `9091` and `8080`, all interfaces                                                                                  |
 | Passport app                                                                    | The consumer's own deployment                                                                           | `http://localhost:3000`, all interfaces; its server has no sign-in ([#94](https://github.com/openndx/demo-farajaland/issues/94)) |
 
-The Consent Portal and ThunderID's sign-in are public in production but open only to this machine here, because their URLs are `localhost` and work only in a browser on this machine anyway. A deployment on a domain publishes them under that domain. Consumer apps never use ThunderID's own port: the passport app, which runs outside the exchange's Docker network like any consumer, gets its token and sends its queries through the gateway.
+The Consent Portal and ThunderID's sign-in are public in production but open only to this machine here, because their URLs are `localhost` and work only in a browser on this machine anyway. A deployment on a domain publishes them under that domain. FUDI's port is open on every interface because ThunderID calls it from a container ([FUDI](../fudi/README.md#how-it-runs)). Consumer apps never use ThunderID's own port: the passport app, which runs outside the exchange's Docker network like any consumer, gets its token and sends its queries through the gateway.
 
 ## How a Query Is Answered
 
@@ -48,7 +51,7 @@ The passport app asks for a citizen's details twice. The first answer asks for c
 
 ```mermaid
 sequenceDiagram
-    accDescr: The passport app's server gets a token through the API gateway and sends its query there. The gateway checks the token and passes the query to the Orchestration Engine, which checks access and consent and answers CE_NOT_APPROVED with a consent portal URL. The app opens that URL in a new tab, where the citizen signs in to ThunderID and approves in the Consent Portal, which calls the Consent Engine through the gateway and then tells the app. The app sends the query again, and the Orchestration Engine queries the providers in parallel and returns the merged data.
+    accDescr: The passport app's server gets a token through the API gateway and sends its query there. The gateway checks the token and passes the query to the Orchestration Engine, which checks access and consent and answers CE_NOT_APPROVED with a consent portal URL. The app opens that URL in a new tab, where the citizen signs in through ThunderID, which sends them to FUDI, and approves in the Consent Portal, which calls the Consent Engine through the gateway and then tells the app. The app sends the query again, and the Orchestration Engine queries the providers in parallel and returns the merged data.
     autonumber
     participant App as Passport app
     participant GW as API gateway
@@ -66,6 +69,7 @@ sequenceDiagram
     OE-->>App: CE_NOT_APPROVED,<br/>with consentPortalUrl
     App->>Portal: opens consentPortalUrl in a new tab
     Portal->>TID: the citizen signs in
+    Note over TID: sends the citizen to FUDI,<br/>where their account is
     Portal->>GW: PUT /api/v1/consents/{consentId}<br/>(approve)
     Portal-->>App: consentGranted
     App->>GW: POST /public/graphql, again
@@ -81,7 +85,7 @@ sequenceDiagram
    - In this stack, every field needs both an access grant, which `passport-app` has, and the citizen's consent.
    - Without an approved consent, the Consent Engine creates a pending one.
    - The Orchestration Engine then answers with HTTP 200, `data` set to `null`, and a `CE_NOT_APPROVED` error that carries the consent's `consentPortalUrl`.
-4. **Sign-in and decision.** The app opens that URL in a new tab, where the citizen signs in to ThunderID, with an authorization code and PKCE. The Consent Portal shows the request and sends the citizen's decision to the Consent Engine through the gateway's consent API. The Consent Engine takes the citizen from the token's `nic` claim, which must match the consent's owner.
+4. **Sign-in and decision.** The app opens that URL in a new tab, where the citizen signs in through ThunderID, with an authorization code and PKCE. ThunderID sends them on to FUDI ([how citizens sign in](../ndx/config/thunderid/README.md#how-citizens-sign-in)). The Consent Portal shows the request and sends the citizen's decision to the Consent Engine through the gateway's consent API. The Consent Engine takes the citizen from the token's `nic` claim, which must match the consent's owner.
 5. **Retry and data.** The portal posts `consentGranted` to the app and closes the tab. The app sends the query again. This time the Orchestration Engine sends one sub-query each to the Identity Registry Adapter and the Civil Registry, in parallel, and merges their answers.
 
 ## Authentication
@@ -90,7 +94,7 @@ sequenceDiagram
   - The gateway accepts only such tokens on `/public/graphql`, and answers anything else with 401 ([routes](../ndx/config/gateway/README.md#routes)).
   - The Orchestration Engine checks the token again ([OpenNDX's token rules](https://github.com/openndx/openndx/blob/v0.7.0/cmd/oe/AUTHENTICATION.md)).
   - It takes the application's identity from the token's `client_id`. That must be `passport-app`, the application the demo grants are for.
-- **Citizens.** A citizen signs in to ThunderID from the Consent Portal. The portal's token carries the `nic` claim, which the gateway's rate limit and the Consent Engine both read.
+- **Citizens.** A citizen signs in to the Consent Portal with their account in FUDI, through ThunderID ([how citizens sign in](../ndx/config/thunderid/README.md#how-citizens-sign-in)). The portal's token is ThunderID's. Its `nic` claim comes from FUDI, and the gateway's rate limit and the Consent Engine both read it.
 - **Orchestration Engine to the providers** ([`oe.yaml`](../ndx/config/openndx/oe.yaml)):
   - **Civil Registry.** The Orchestration Engine gets a token from the Civil Registry's own token endpoint, with the client credentials in `CIVIL_REGISTRY_CLIENT_ID` and `CIVIL_REGISTRY_CLIENT_SECRET`.
   - **Identity Registry Adapter.** The Orchestration Engine sends `IDENTITY_REGISTRY_API_KEY` in a `Choreo-API-Key` header, which the adapter doesn't check ([#94](https://github.com/openndx/demo-farajaland/issues/94)). The adapter sends its own key to the Identity Registry API in `X-API-KEY`.
@@ -114,7 +118,7 @@ OpenNDX queries every provider over GraphQL. The Civil Registry serves GraphQL i
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------------------ |
 | [OpenNDX](https://github.com/openndx/openndx)                                        | The Orchestration Engine, PDP, Consent Engine and Consent Portal | Apache-2.0         |
 | [WSO2 API Platform](https://github.com/wso2/api-platform)                            | The API gateway                                                  | Apache-2.0         |
-| [ThunderID](https://github.com/thunder-id/thunderid)                                 | The identity provider                                            | Apache-2.0         |
+| [ThunderID](https://github.com/thunder-id/thunderid)                                 | The exchange's identity provider, and FUDI                       | Apache-2.0         |
 | [Argus](https://github.com/LSFLK/argus)                                              | The audit service                                                | Apache-2.0         |
 | [PostgreSQL](https://www.postgresql.org/)                                            | The databases                                                    | PostgreSQL License |
 | [OpenNSW/tools](https://github.com/OpenNSW/tools)                                    | The `migrate` command                                            | Apache-2.0         |
@@ -128,5 +132,6 @@ OpenNDX queries every provider over GraphQL. The Civil Registry serves GraphQL i
 - [OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749.html):
   - the client credentials grant for consumer apps and for the Civil Registry;
   - the authorization code grant with [PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) for the Consent Portal.
-- [JSON Web Tokens](https://www.rfc-editor.org/rfc/rfc7519.html): ThunderID's, checked against its [JSON Web Key Set](https://www.rfc-editor.org/rfc/rfc7517.html), and the Civil Registry's own, which it signs with a key it generates at startup.
+- [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html) for the citizen's sign-in, from the Consent Portal to ThunderID, and from ThunderID to FUDI.
+- [JSON Web Tokens](https://www.rfc-editor.org/rfc/rfc7519.html): ThunderID's and FUDI's, each checked against its issuer's [JSON Web Key Set](https://www.rfc-editor.org/rfc/rfc7517.html), and the Civil Registry's own, which it signs with a key it generates at startup.
 - [OpenAPI 3.0](https://spec.openapis.org/oas/v3.0.3) for the Identity Registry API, in [`main_openapi.yaml`](../members/identity-registry/data-sources/identity-registry-api/main_openapi.yaml).

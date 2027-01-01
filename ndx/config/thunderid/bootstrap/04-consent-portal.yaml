@@ -11,9 +11,11 @@
 # {{ .CONSENT_PORTAL_URL }} is resolved from the container environment at
 # bootstrap time (see ndx/.env).
 #
-# authFlowId/registrationFlowId/signOutFlowId/recoveryFlowId reference
-# ThunderID's own image-shipped default flows (01-default-resources.yaml) -
-# same well-known ids across installations, not something this repo defines.
+# authFlowId is the flow in 08-fudi-login.yaml: citizens sign in through FUDI,
+# which also holds their passwords, so password recovery is off here.
+# registrationFlowId/signOutFlowId/recoveryFlowId reference ThunderID's own
+# image-shipped default flows (01-default-resources.yaml) - same well-known ids
+# across installations, not something this repo defines.
 #
 resource_type: application
 id: 01900000-0000-7000-8000-0000000000a0
@@ -21,12 +23,13 @@ name: NDX_CONSENT_PORTAL
 description: React Consent Portal - citizen-facing consent approval UI
 type: browser
 ouId: 01900000-0000-7000-8000-000000000001
-authFlowId: 01900000-0000-7000-8000-000000000061
+themeId: 01900000-0000-7000-8000-0000000000f2
+authFlowId: 01900000-0000-7000-8000-0000000000f1
 registrationFlowId: 01900000-0000-7000-8000-000000000064
 isRegistrationFlowEnabled: false
 signOutFlowId: 01900000-0000-7000-8000-00000000006a
 recoveryFlowId: 01900000-0000-7000-8000-000000000067
-isRecoveryFlowEnabled: true
+isRecoveryFlowEnabled: false
 allowedUserTypes:
   - Citizen
 inboundAuthConfig:
@@ -34,6 +37,8 @@ inboundAuthConfig:
     config:
       clientId: CONSENT_PORTAL_APP
       redirectUris:
+        - "{{ .CONSENT_PORTAL_URL }}"
+      postLogoutRedirectUris:
         - "{{ .CONSENT_PORTAL_URL }}"
       grantTypes:
         - authorization_code
@@ -50,5 +55,11 @@ inboundAuthConfig:
             attributes:
               - email
               - nic
+        # The portal greets the citizen by given_name. ThunderID clears a list
+        # that is left out when it imports this file again.
         idToken:
           validityPeriod: 3600
+          userAttributes:
+            - email
+            - given_name
+            - family_name

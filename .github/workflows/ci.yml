@@ -5,9 +5,10 @@ name: CI
 
 # Checks every pull request and every push to main: the scripts, the Compose
 # configuration, the mock data, the API gateway's configuration and routes, that
-# each diagram's SVG is up to date, the Identity Registry Adapter's, the Civil
-# Registry's and the Vehicle Registry's tests, and the five member images and
-# the migrate image, which are built (not pushed) from their Dockerfiles.
+# a citizen can sign in through FUDI, that each diagram's SVG is up to date, the
+# Identity Registry Adapter's, the Civil Registry's and the Vehicle Registry's
+# tests, and the five member images and the migrate image, which are built (not
+# pushed) from their Dockerfiles.
 on:
   pull_request:
   push:
@@ -36,7 +37,9 @@ jobs:
           shellcheck --severity=warning --external-sources "${scripts[@]}"
 
       - name: Docker Compose configuration
-        run: docker compose -f ndx/compose.yml config --quiet
+        run: |
+          docker compose -f ndx/compose.yml config --quiet
+          docker compose -f fudi/compose.yml config --quiet
 
       - name: Mock data is valid JSON
         run: |
@@ -100,6 +103,28 @@ jobs:
       - name: Gateway logs
         if: failure()
         run: docker compose logs gateway-keys gateway-controller api-gateway
+
+  citizen-sign-in:
+    name: Citizen sign-in through FUDI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Starts both ThunderIDs as their Compose files define them, with the
+      # committed configuration and nothing else of the demo.
+      - name: FUDI and the NDX's ThunderID start
+        run: |
+          docker compose -f fudi/compose.yml up -d --wait --wait-timeout 180 fudi
+          docker compose -f ndx/compose.yml up -d --wait --wait-timeout 180 thunderid
+
+      - name: A demo citizen signs in
+        run: scripts/check-citizen-sign-in.sh
+
+      - name: ThunderID logs
+        if: failure()
+        run: |
+          docker compose -f fudi/compose.yml logs
+          docker compose -f ndx/compose.yml logs thunderid-db-init thunderid-setup thunderid
 
   identity-registry-adapter:
     name: Identity Registry Adapter tests

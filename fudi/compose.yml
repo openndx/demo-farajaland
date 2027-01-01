@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# FUDI (Farajaland Unique Digital Identity): the ThunderID that holds the
+# citizens' accounts. It is not part of the NDX. It has its own settings
+# (fudi/.env), network and volumes, and the NDX's ThunderID signs citizens in
+# through it as an OpenID Connect client (bootstrap/ndx-client.yaml).
+#
+# It runs in the same three stages as the NDX's ThunderID in ndx/compose.yml.
+
+services:
+  # Copies the image's initial databases into the volume. Only an empty volume
+  # is filled, so a restart keeps the accounts.
+  fudi-db-init:
+    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.2}
+    command: sh -c "[ -f /data/configdb.db ] || cp -r /opt/thunderid/database/* /data/"
+    volumes:
+      - fudi-db:/data
+    restart: "no"
+
+  # Generates the keys, imports the files in bootstrap/ and exits. The import
+  # updates what exists, so it is safe on every start.
+  fudi-setup:
+    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.2}
+    command: ./setup.sh
+    depends_on:
+      fudi-db-init:
+        condition: service_completed_successfully
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in fudi/.env}
+      DIRECT_AUTH_SECRET: ${DIRECT_AUTH_SECRET:?Set DIRECT_AUTH_SECRET in fudi/.env}
+      NDX_CLIENT_SECRET: ${NDX_CLIENT_SECRET:?Set NDX_CLIENT_SECRET in fudi/.env}
+      NDX_CALLBACK_URL: ${NDX_CALLBACK_URL:-http://localhost:8090/gate/signin}
+      MOCK_USER_PASSWORD: ${MOCK_USER_PASSWORD:?Set MOCK_USER_PASSWORD in fudi/.env}
+    volumes:
+      - fudi-db:/opt/thunderid/database
+      - fudi-certs:/opt/thunderid/config/certs
+      - fudi-secrets:/opt/thunderid/config/secrets
+      - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
+      # ThunderID also imports the folders inside its own bootstrap/.
+      - ./bootstrap:/opt/thunderid/bootstrap/fudi:ro
+    restart: "no"
+
+  fudi:
+    image: ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:-1.1.2}
+    depends_on:
+      fudi-setup:
+        condition: service_completed_successfully
+    ports:
+      # On every interface. The NDX's ThunderID runs outside this network and
+      # calls FUDI through host.docker.internal, which on Linux is the Docker
+      # bridge IP rather than loopback. This puts FUDI's console on the local
+      # network too, so change ADMIN_PASSWORD for anything beyond a local demo.
+      - "8091:8091"
+    volumes:
+      - fudi-db:/opt/thunderid/database
+      - fudi-certs:/opt/thunderid/config/certs:ro
+      - fudi-secrets:/opt/thunderid/config/secrets:ro
+      - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
+      # Served at /gate/assets/images/fudi.svg, for the sign-in page.
+      - ./logo.svg:/opt/thunderid/apps/gate/assets/images/fudi.svg:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:8091/health/readiness || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  fudi-db:
+  fudi-certs:
+  fudi-secrets:
