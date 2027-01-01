@@ -3,8 +3,9 @@
 
 # FUDI's sign-in page, and the steps behind it. Unlike ThunderID's default
 # sign-in flow, it names FUDI and the service the citizen is signing in to, and
-# has no links to sign up or to reset a password. The {{ t(...) }} texts are
-# ThunderID's own. theme.yaml styles the page, its fudi-... classes included.
+# links to neither sign-up nor password reset, which are off (ndx-client.yaml).
+# The {{ t(...) }} texts are ThunderID's own. theme.yaml styles the page, its
+# fudi-... classes included.
 resource_type: flow
 id: 01900000-0000-7000-8000-0000000000c1
 name: FUDI Sign-in

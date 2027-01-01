@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Lanka Software Foundation
 
-# The NDX's record of a citizen. Citizens' accounts are in FUDI (fudi/).
-# ThunderID can't issue a token without a local account, so it creates this one
-# at a citizen's first sign-in and stores only sub, their id in FUDI.
+# The NDX's record of a citizen, whose account is in FUDI. ThunderID creates it at
+# the citizen's first sign-in, and stores only sub, their ID in FUDI (see "How
+# Citizens Sign In" in ndx/config/thunderid/README.md).
 #
 # The other attributes are declared because a token can only carry declared
 # ones. They are optional because ThunderID would store them if they were
@@ -30,7 +30,6 @@ schema:
     type: string
     displayName: National Identity Card Number
     required: false
-    regex: "^FL-[0-9]{10}$"
   email:
     type: string
     displayName: Email
@@ -38,8 +37,4 @@ schema:
   given_name:
     type: string
     displayName: First Name
-    required: false
-  family_name:
-    type: string
-    displayName: Last Name
     required: false

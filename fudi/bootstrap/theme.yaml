@@ -13,20 +13,18 @@ handle: fudi
 displayName: FUDI
 description: Farajaland Unique Digital Identity
 theme:
-  defaultColorScheme: system
   colorSchemes:
     light:
       palette:
-        primary: {main: "#0e7490", dark: "#155e75", light: "#0891b2", contrastText: "#ffffff"}
-        error: {main: "#b42318", contrastText: "#ffffff"}
-        background: {default: "#eef9fc", paper: "#ffffff"}
+        primary: {main: "#0e7490", dark: "#155e75"}
+        error: {main: "#b42318"}
         text: {primary: "#0f2a33", secondary: "#4a6570"}
         divider: "#d3e3e9"
     dark:
       palette:
-        primary: {main: "#22d3ee", dark: "#67e8f9", light: "#67e8f9", contrastText: "#06222b"}
-        error: {main: "#fda29b", contrastText: "#3b0a06"}
-        background: {default: "#071a21", paper: "#0d2a34"}
+        primary: {main: "#22d3ee", dark: "#67e8f9", contrastText: "#06222b"}
+        error: {main: "#fda29b"}
+        background: {paper: "#0d2a34"}
         text: {primary: "#e6f4f8", secondary: "#9fbcc6"}
         divider: "#1f4350"
   shape:

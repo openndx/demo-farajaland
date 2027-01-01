@@ -42,7 +42,6 @@ setting DB_USER exchange
 setting CONSENT_PORTAL_URL http://localhost:5173
 setting ADMIN_CLI_SECRET 1234
 setting PASSPORT_CLIENT_SECRET 1234
-setting FUDI_URL http://localhost:8091
 setting MOCK_USER_PASSWORD 'Abc12#45' "${FUDI_DIR}/.env"
 setting PASSPORT_APP_PORT 3000
 setting GATEWAY_PORT 9081
@@ -146,10 +145,7 @@ if ! command -v jq &> /dev/null; then
     exit 1
 fi
 
-# Known ThunderID 1.1.2 issue: it HTML-escapes the password typed at sign-in
-# (& becomes &amp;) but stores a password it imports as given, so the demo
-# citizens cannot sign in if MOCK_USER_PASSWORD contains & < > ' or ". The
-# password itself is fine, so warn rather than refuse it.
+# The password itself is fine, so warn rather than refuse it.
 warn_mock_user_password() {
     case "$MOCK_USER_PASSWORD" in
         *[\&\<\>\'\"]*)
@@ -188,7 +184,7 @@ if ! docker compose up -d --wait --wait-timeout 180 fudi; then
     docker compose logs --tail 40
     exit 1
 fi
-print_success "FUDI is ready at $FUDI_URL"
+print_success "FUDI is ready"
 echo ""
 
 # Start NDX infrastructure services
@@ -378,11 +374,6 @@ print_info "Client ID:        $M2M_CLIENT_ID"
 print_info "Client Secret:    $M2M_CLIENT_SECRET"
 print_success "=========================================="
 echo ""
-print_info "Demo citizen in FUDI - Username: suresh"
-print_info "Demo citizen in FUDI - Password: $MOCK_USER_PASSWORD"
-print_info "More demo citizens, with the same password: fudi/bootstrap/demo-citizens.yaml"
-warn_mock_user_password
-echo ""
 
 # Start member services
 print_info "Starting member data source services..."
@@ -422,6 +413,8 @@ echo ""
 print_info "Sign in to the Consent Portal, through FUDI, with:"
 print_info "  Username:   suresh"
 print_info "  Password:   $MOCK_USER_PASSWORD"
+print_info "More demo citizens, with the same password: fudi/bootstrap/demo-citizens.yaml"
+warn_mock_user_password
 echo ""
 print_info "This will allow you to provide consent for the application."
 print_info "=========================================="

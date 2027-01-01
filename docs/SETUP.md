@@ -49,6 +49,7 @@ It ends with:
 [INFO] Sign in to the Consent Portal, through FUDI, with:
 [INFO]   Username:   suresh
 [INFO]   Password:   Abc12#45
+[INFO] More demo citizens, with the same password: fudi/bootstrap/demo-citizens.yaml
 
 [INFO] This will allow you to provide consent for the application.
 [INFO] ==========================================
@@ -57,13 +58,13 @@ It ends with:
 [INFO] All services are running. Monitoring...
 ```
 
-The username and password are a demo citizen's in FUDI, which has [others](../fudi/README.md#the-demo-citizens). The passport app's own sign-in is a mock that needs none. Earlier in its output, `init.sh` also prints the passport app's client ID and secret.
+The passport app's own sign-in is a mock that needs no password. Earlier in its output, `init.sh` also prints the passport app's client ID and secret.
 
 ## Settings
 
 The settings are in [`ndx/.env`](../ndx/.env), and FUDI's in [`fudi/.env`](../fudi/.env), whose comments describe each one. Docker Compose and the scripts read them, so a setting changed there, such as a secret or a member service's port, reaches every service that uses it. ThunderID's address is the exception: `IDP_PORT` and `IDP_BASE_URL` alone don't move ThunderID ([ThunderID](../ndx/config/thunderid/README.md#how-it-runs)).
 
-A variable set in your shell overrides both files for one run. `THUNDERID_IMAGE_TAG`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `DIRECT_AUTH_SECRET` are in both, so a value set in the shell changes both ThunderIDs.
+A variable set in your shell overrides both files for one run. `THUNDERID_IMAGE_TAG`, `ADMIN_USERNAME` and `ADMIN_PASSWORD` are in both, so a value set in the shell changes both ThunderIDs.
 
 These READMEs describe their part's settings:
 
@@ -120,8 +121,8 @@ Then sign out of the Consent Portal, or use a private browser window: removing t
 When `init.sh` stops at one of its readiness checks, its cleanup removes the containers, and their logs with them. So read the logs from another terminal while `init.sh` still waits; the command `init.sh` prints when it gives up finds no containers by then ([#94](https://github.com/openndx/demo-farajaland/issues/94)). FUDI is the exception: `init.sh` shows the end of its logs itself.
 
 - **A port is in use.** `lsof -i :<port>` shows which process holds it. Change that port's setting in `ndx/.env`, where it has one; `IDP_PORT` alone doesn't move ThunderID's port, 8090 ([ThunderID](../ndx/config/thunderid/README.md#how-it-runs)), and FUDI's, 8091, has no setting ([FUDI](../fudi/README.md#settings)).
-- **`FUDI did not start`.** The error is in the output above the message, or in the logs below it. `fudi-db-init` and `fudi-setup` run once and exit, and both must exit with code 0.
-- **Signing in opens an address on port 8091 that doesn't load.** FUDI isn't running, for example because the exchange was started without `init.sh`. Start it with `docker compose -f fudi/compose.yml up -d --wait fudi`.
+- **`FUDI did not start`.** The error is in the output above the message, or in the logs below it. `fudi-setup` runs once, and must exit with code 0.
+- **Signing in opens an address on port 8091 that doesn't load.** FUDI isn't running, for example because the exchange was started without `init.sh`. Start it [on its own](../fudi/README.md#how-it-runs).
 - **`ThunderID health check failed after 30 attempts`.** Read ThunderID's logs, while `init.sh` waits, with `docker compose -f ndx/compose.yml logs thunderid thunderid-setup thunderid-db-init`. `thunderid-db-init` and `thunderid-setup` run once and exit, and both must exit with code 0. ThunderID may need more memory than Docker has.
 - **`API gateway is not ready after 30 attempts`.** Read the gateway's logs, while `init.sh` waits, with `docker compose -f ndx/compose.yml logs gateway-controller api-gateway`. An invalid route file, or HTTPS without its certificate, stops the gateway ([API gateway](../ndx/config/gateway/README.md)).
 - **`PDP_NOT_ALLOWED` ("Access expired").** The demo grants have expired; [migrations](../ndx/migrations/README.md#demo-field-policies-and-grants) explains how to start over.

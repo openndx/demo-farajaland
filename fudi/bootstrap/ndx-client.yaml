@@ -47,7 +47,6 @@ inboundAuthConfig:
             - nic
             - email
             - given_name
-            - family_name
       scopeClaims:
         nic:
           - nic
@@ -55,4 +54,3 @@ inboundAuthConfig:
           - email
         profile:
           - given_name
-          - family_name

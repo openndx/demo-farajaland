@@ -5,10 +5,7 @@
 # Declarative bootstrap resource: citizens sign in through FUDI, the separate
 # ThunderID that holds their accounts (fudi/). The Consent Portal's client
 # (04-consent-portal.yaml) uses the flow below. FUDI's half of the connection
-# is fudi/bootstrap/ndx-client.yaml.
-#
-# The browser opens FUDI at FUDI_URL. This ThunderID calls it from inside its
-# container, at FUDI_INTERNAL_URL (both in ndx/.env).
+# is fudi/bootstrap/ndx-client.yaml, and ndx/.env describes the FUDI_ settings.
 #
 # ThunderID ignores a key it doesn't know. The keys under attributeConfiguration
 # mix snake_case and camelCase because ThunderID's own model does.
@@ -34,7 +31,6 @@ scopes:
 issuer: "{{ .FUDI_URL }}"
 authorizationEndpoint: "{{ .FUDI_URL }}/oauth2/authorize"
 tokenEndpoint: "{{ .FUDI_INTERNAL_URL }}/oauth2/token"
-userInfoEndpoint: "{{ .FUDI_INTERNAL_URL }}/oauth2/userinfo"
 # Required: without it, ThunderID doesn't check the signature on FUDI's token.
 jwksEndpoint: "{{ .FUDI_INTERNAL_URL }}/oauth2/jwks"
 attributeConfiguration:
@@ -49,8 +45,6 @@ attributeConfiguration:
           local_attribute: email
         - external_attribute: given_name
           local_attribute: given_name
-        - external_attribute: family_name
-          local_attribute: family_name
   # Empty on purpose. Left out, ThunderID may link a citizen to any account here
   # with the same email, such as an NDX member's.
   accountLinking:

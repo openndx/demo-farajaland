@@ -147,9 +147,9 @@ services:
       - DIRECT_AUTH_SECRET=${DIRECT_AUTH_SECRET:-1234}
       - CONSENT_PORTAL_URL=${CONSENT_PORTAL_URL:-http://localhost:5173}
       - OE_AUDIENCE=${OE_AUDIENCE:-http://api.openndx.local}
-      - FUDI_URL=${FUDI_URL:-http://localhost:8091}
-      - FUDI_INTERNAL_URL=${FUDI_INTERNAL_URL:-http://host.docker.internal:8091}
-      - FUDI_CLIENT_SECRET=${FUDI_CLIENT_SECRET:-1234}
+      - FUDI_URL=${FUDI_URL:?Set FUDI_URL in ndx/.env}
+      - FUDI_INTERNAL_URL=${FUDI_INTERNAL_URL:?Set FUDI_INTERNAL_URL in ndx/.env}
+      - FUDI_CLIENT_SECRET=${FUDI_CLIENT_SECRET:?Set FUDI_CLIENT_SECRET in ndx/.env}
       - PUBLIC_URL=${IDP_BASE_URL:-http://localhost:8090}
       - PORT=${IDP_PORT:-8090}
       - HOSTNAME=0.0.0.0

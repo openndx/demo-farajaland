@@ -13,9 +13,9 @@
 #
 # authFlowId is the flow in 08-fudi-login.yaml: citizens sign in through FUDI,
 # which also holds their passwords, so password recovery is off here.
-# registrationFlowId/signOutFlowId/recoveryFlowId reference ThunderID's own
-# image-shipped default flows (01-default-resources.yaml) - same well-known ids
-# across installations, not something this repo defines.
+# registrationFlowId/signOutFlowId reference ThunderID's own image-shipped
+# default flows (01-default-resources.yaml) - same well-known ids across
+# installations, not something this repo defines.
 #
 resource_type: application
 id: 01900000-0000-7000-8000-0000000000a0
@@ -28,7 +28,6 @@ authFlowId: 01900000-0000-7000-8000-0000000000f1
 registrationFlowId: 01900000-0000-7000-8000-000000000064
 isRegistrationFlowEnabled: false
 signOutFlowId: 01900000-0000-7000-8000-00000000006a
-recoveryFlowId: 01900000-0000-7000-8000-000000000067
 isRecoveryFlowEnabled: false
 allowedUserTypes:
   - Citizen
@@ -62,4 +61,3 @@ inboundAuthConfig:
           userAttributes:
             - email
             - given_name
-            - family_name
