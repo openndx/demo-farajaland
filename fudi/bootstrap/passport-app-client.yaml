@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# The passport app's client (members/immigration/applications/online-passport-app).
+# Citizens sign in on the same page as for the NDX, and sign-up and password
+# reset are off here too: ndx-client.yaml says why.
+resource_type: application
+id: 01900000-0000-7000-8000-0000000000b1
+name: Online Passport Application
+description: Signs citizens in to the passport app
+type: browser
+ouId: 01900000-0000-7000-8000-000000000001
+themeId: 01900000-0000-7000-8000-0000000000c0
+authFlowId: 01900000-0000-7000-8000-0000000000c1
+# ThunderID's default sign-out flow. Without this line, signing out fails.
+signOutFlowId: 01900000-0000-7000-8000-00000000006a
+isRegistrationFlowEnabled: false
+isRecoveryFlowEnabled: false
+allowedUserTypes:
+  - Citizen
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: PASSPORT_APP
+      redirectUris:
+        - "{{ .PASSPORT_APP_URL }}/apply"
+      postLogoutRedirectUris:
+        - "{{ .PASSPORT_APP_URL }}"
+      grantTypes:
+        - authorization_code
+        - refresh_token
+      responseTypes:
+        - code
+      # The app signs citizens in from the browser, which can't keep a secret.
+      tokenEndpointAuthMethod: none
+      pkceRequired: true
+      publicClient: true
+      token:
+        # The app's server allows a query for this token's NIC only.
+        accessToken:
+          userConfig:
+            attributes:
+              - nic
+        # The app shows who is signed in, and queries for their NIC.
+        idToken:
+          userAttributes:
+            - nic
+            - email
+            - given_name
+            - family_name
+      scopeClaims:
+        nic:
+          - nic

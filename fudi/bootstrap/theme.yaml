@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2027 Lanka Software Foundation
 
-# FUDI's look, for the pages its clients send citizens to. The colours follow
-# the FUDI screen of the passport app. All text and the fields' borders keep the
-# contrast that WCAG AA asks for, in light and dark.
+# FUDI's look, for the pages its clients send citizens to. All text and the
+# fields' borders keep the contrast that WCAG AA asks for, in light and dark.
 #
 # ThunderID turns this into the page's MUI theme, without adding its own
 # default theme to it.

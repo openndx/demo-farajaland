@@ -3,25 +3,20 @@
  * Copyright (c) 2026 Lanka Software Foundation
  */
 
-import type {User as FudiUser} from "../types/user.fudi";
+import {useCitizen} from "@/auth";
 import {Button} from "@/components/ui/button";
-import {Globe, User, Search} from "lucide-react";
+import {Globe, LogOut, User, Search} from "lucide-react";
+import {useAuth} from "react-oidc-context";
 import {Link} from "react-router-dom";
-import {useEffect, useState} from "react";
 
 export function Header() {
-    const [user, setUser] = useState<FudiUser | null>(null);
+    const {signoutRedirect} = useAuth();
+    const citizen = useCitizen();
 
-    useEffect(() => {
-        try {
-            const storedUser = localStorage.getItem("fudi_user");
-            if (storedUser) {
-                setUser(JSON.parse(storedUser));
-            }
-        } catch (error) {
-            console.error("Error parsing demo user session:", error);
-        }
-    }, []);
+    const signOut = () => {
+        sessionStorage.removeItem("submitted_application");
+        void signoutRedirect();
+    };
 
     return (
         <header className="bg-white border-b border-border shadow-sm">
@@ -55,18 +50,25 @@ export function Header() {
                             <Globe className="h-4 w-4 mr-2"/>
                             English
                         </Button>
-                        {user?.authenticated ? (
+                        {citizen ? (
                             <>
-                                <Button variant="ghost" size="sm">
+                                <span className="flex items-center text-sm">
                                     <User className="h-4 w-4 mr-2"/>
-                                    {user.name}
+                                    {citizen.fullName}
+                                </span>
+                                <Button variant="ghost" size="sm" onClick={signOut}>
+                                    <LogOut className="h-4 w-4 mr-2"/>
+                                    Sign out
                                 </Button>
                             </>
                         ) : (
-                            <Link to="/login" className="flex items-center">
-                                <User className="h-4 w-4 mr-2"/>
-                                Login
-                            </Link>
+                            <Button variant="ghost" size="sm" asChild>
+                                {/* The form starts the sign-in. A full page load makes it try again after an error. */}
+                                <a href="/apply" className="flex items-center">
+                                    <User className="h-4 w-4 mr-2"/>
+                                    Sign in
+                                </a>
+                            </Button>
                         )}
                     </div>
                 </div>

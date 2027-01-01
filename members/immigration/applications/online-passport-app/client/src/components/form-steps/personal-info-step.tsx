@@ -31,28 +31,14 @@ const districts = [
   "Harbor",
 ]
 
-export function PersonalInfoStep() {
+export function PersonalInfoStep({ nic }: { nic: string }) {
   const { updateFormData, formData, setStepValid, currentStep } = useMultiStepForm()
   const { toast } = useToast()
-  const { loadPersonInfo, loading: loadingPersonInfo } = usePersonInfo()
+  const { loadPersonInfo, loading: loadingPersonInfo } = usePersonInfo(nic)
   const lastValidationRef = useRef<boolean | null>(null)
 
-  // Get NIC from logged-in user
-  const getUserNic = () => {
-    try {
-      const storedUser = localStorage.getItem("fudi_user")
-      if (storedUser) {
-        const user = JSON.parse(storedUser)
-        return user.nic || ""
-      }
-    } catch (error) {
-      console.error("Error parsing user from localStorage:", error)
-    }
-    return ""
-  }
-
   const [personalData, setPersonalData] = useState({
-    nic: getUserNic(),
+    nic,
     surname: "",
     otherNames: "",
     permanentAddress: "",
@@ -186,7 +172,7 @@ export function PersonalInfoStep() {
           label="National Identity Card Number"
           required
           error={errors.nic}
-          description="Your NIC from your registered account"
+          description="Your NIC from your FUDI account"
         >
           <Input
             placeholder="Your NIC"

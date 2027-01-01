@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# The sites whose pages may call FUDI from the browser. The passport app's page
+# gets its tokens that way. The NDX's ThunderID calls FUDI from its server, which
+# needs no entry here.
+resource_type: server_config
+name: cors
+value:
+  allowedOrigins:
+    - "{{ .PASSPORT_APP_URL }}"

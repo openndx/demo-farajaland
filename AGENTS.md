@@ -11,7 +11,7 @@ The stack runs in Docker, so it has no build step. These commands start it, chec
 CLEAN_START=false ./init.sh                        # the same, but keep the volumes when it stops
 ./members/run-member-services.sh help              # start, build, stop or check the member services on their own
 docker compose -f ndx/compose.yml config --quiet   # check a Compose file, as CI does; fudi/compose.yml too
-scripts/check-citizen-sign-in.sh                   # sign a demo citizen in through both ThunderIDs, as CI does; both must run
+scripts/check-citizen-sign-in.sh                   # sign a demo citizen in to the portal and the passport app, as CI does; both ThunderIDs must run
 make setup                                         # install the git hook, which adds license headers and lints the staged Markdown
 make license                                       # add the SPDX header to files that lack it; license-check fails on them, as CI does (need Docker)
 make docs-check                                    # markdownlint, lychee, Vale and the diagram check (lychee and Vale need Docker)
@@ -24,13 +24,13 @@ make help                                          # every make target
 - **`CLEAN_START`.** It is the exception: it is read from the shell only. Only `CLEAN_START=true`, the default, makes `init.sh` remove the volumes when it stops, whatever stopped it.
 - **Tests.** Each member's tests run in its folder, as `.github/workflows/ci.yml` runs them:
   - **Identity Registry Adapter:** `bal test`. CI runs it in the `ballerina/ballerina` image.
-  - **Vehicle Registry API:** `pip install -r requirements-dev.txt && pytest`.
-  - **Civil Registry API:** CI only checks that `mock_data.json` loads.
+  - **Civil Registry API** and **Vehicle Registry API:** `pip install -r requirements-dev.txt && pytest`.
+  - **Online passport app:** `npm ci && npm test`, in its `server/`.
 - **What else CI checks:**
   - the Markdown, with markdownlint, lychee and Vale (Docs CI, advisory for Vale), when a pull request changes a doc or deletes a file;
   - the shell scripts, with ShellCheck;
   - which variables the gateway's route files read, and that the gateway loads those files;
-  - that a demo citizen can sign in through FUDI;
+  - that a demo citizen can sign in to the Consent Portal and the passport app through FUDI;
   - that each diagram's `.svg` is up to date;
   - that every image builds.
 

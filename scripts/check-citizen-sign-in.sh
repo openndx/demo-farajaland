@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2027 Lanka Software Foundation
 
-# Signs a demo citizen in to the Consent Portal through FUDI, with the requests
-# a browser sends, and checks the token the portal gets: the NDX's ThunderID
-# must have issued it, and it must carry the citizen's NIC. CI runs this check.
+# Signs a demo citizen in to the Consent Portal, through FUDI, and to the
+# passport app, with the requests a browser sends. Checks the access token each
+# of them gets: its issuer, the app it is for, and the citizen's NIC. CI runs
+# this check.
 #
-# FUDI and the NDX's ThunderID must be running; the portal isn't needed. Needs
-# curl and jq.
+# FUDI and the NDX's ThunderID must be running; the portal and the app aren't
+# needed. Needs curl and jq.
 #
 # Usage: scripts/check-citizen-sign-in.sh [username nic]
 #        The default is suresh FL-4829105736.
@@ -29,6 +30,8 @@ setting CONSENT_PORTAL_CLIENT_ID CONSENT_PORTAL_APP
 setting CONSENT_PORTAL_URL http://localhost:5173
 setting FUDI_URL http://localhost:8091
 setting MOCK_USER_PASSWORD 'Abc12#45' "$SCRIPT_DIR/../fudi/.env"
+setting PASSPORT_APP_URL http://localhost:3000 "$SCRIPT_DIR/../fudi/.env"
+PASSPORT_APP_CLIENT_ID=PASSPORT_APP # fudi/bootstrap/passport-app-client.yaml
 
 # The example pair from RFC 7636, appendix B. A fixed pair is enough for a check.
 PKCE_VERIFIER=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
@@ -78,6 +81,20 @@ open_sign_in() {
     fi
 }
 
+# start_sign_in BASE_URL CLIENT_ID REDIRECT_URI SCOPE: starts a sign-in as an app
+# in the browser does.
+start_sign_in() {
+    open_sign_in "$1/oauth2/authorize" \
+        --data-urlencode "client_id=$2" \
+        --data-urlencode "redirect_uri=$3" \
+        --data-urlencode "response_type=code" \
+        --data-urlencode "scope=$4" \
+        --data-urlencode "state=check" \
+        --data-urlencode "nonce=check" \
+        --data-urlencode "code_challenge=$PKCE_CHALLENGE" \
+        --data-urlencode "code_challenge_method=S256"
+}
+
 # finish_sign_in BASE_URL AUTH_ID FLOW_RESPONSE: completes a sign-in whose flow
 # is done, and prints the authorization code ThunderID gives the client. It runs
 # in $(...), where set -e is off, so each step exits by itself.
@@ -90,16 +107,43 @@ finish_sign_in() {
     param code "$address" | grep . || fail "no code in '$address'"
 }
 
+# sign_in_at_fudi: signs the citizen in on the FUDI page that open_sign_in
+# opened. Sets code to the authorization code.
+sign_in_at_fudi() {
+    local response challenge button
+    response=$(post "$FUDI_URL/flow/execute" \
+        "$(jq -n --arg executionId "$execution_id" '$ARGS.named')")
+    challenge=$(field "$response" .challengeToken)
+    button=$(field "$response" '.data.actions[0].ref')
+    response=$(post "$FUDI_URL/flow/execute" \
+        "$(jq -n --arg executionId "$execution_id" --arg challengeToken "$challenge" \
+            --arg action "$button" --arg username "$username" --arg password "$MOCK_USER_PASSWORD" \
+            '{$executionId, $challengeToken, $action, inputs: {$username, $password}}')")
+    code=$(finish_sign_in "$FUDI_URL" "$auth_id" "$response")
+}
+
+# check_token BASE_URL ISSUER CLIENT_ID REDIRECT_URI: exchanges the code for an
+# access token, and checks its claims.
+check_token() {
+    local response claims expected
+    response=$(curl -sS --max-time 10 "$1/oauth2/token" \
+        --data-urlencode "grant_type=authorization_code" \
+        --data-urlencode "client_id=$3" \
+        --data-urlencode "redirect_uri=$4" \
+        --data-urlencode "code=$code" \
+        --data-urlencode "code_verifier=$PKCE_VERIFIER") ||
+        fail "no answer from $1/oauth2/token"
+    claims=$(field "$response" .access_token |
+        jq -cR 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | {iss, aud, nic}')
+    expected=$(jq -cn --arg iss "$2" --arg aud "$3" --arg nic "$nic" '$ARGS.named')
+    if [ "$claims" != "$expected" ]; then
+        fail "expected $expected, got $claims"
+    fi
+    echo "OK: $claims"
+}
+
 start_step "The NDX's ThunderID sends the citizen to FUDI"
-open_sign_in "$IDP_BASE_URL/oauth2/authorize" \
-    --data-urlencode "client_id=$CONSENT_PORTAL_CLIENT_ID" \
-    --data-urlencode "redirect_uri=$CONSENT_PORTAL_URL" \
-    --data-urlencode "response_type=code" \
-    --data-urlencode "scope=openid profile email" \
-    --data-urlencode "state=check" \
-    --data-urlencode "nonce=check" \
-    --data-urlencode "code_challenge=$PKCE_CHALLENGE" \
-    --data-urlencode "code_challenge_method=S256"
+start_sign_in "$IDP_BASE_URL" "$CONSENT_PORTAL_CLIENT_ID" "$CONSENT_PORTAL_URL" "openid profile email"
 ndx_auth_id=$auth_id
 ndx_execution_id=$execution_id
 response=$(post "$IDP_BASE_URL/flow/execute" \
@@ -109,15 +153,7 @@ fudi_address=$(field "$response" .data.redirectURL)
 
 start_step "$username signs in at FUDI"
 open_sign_in "$fudi_address"
-response=$(post "$FUDI_URL/flow/execute" \
-    "$(jq -n --arg executionId "$execution_id" '$ARGS.named')")
-fudi_challenge=$(field "$response" .challengeToken)
-sign_in_button=$(field "$response" '.data.actions[0].ref')
-response=$(post "$FUDI_URL/flow/execute" \
-    "$(jq -n --arg executionId "$execution_id" --arg challengeToken "$fudi_challenge" \
-        --arg action "$sign_in_button" --arg username "$username" --arg password "$MOCK_USER_PASSWORD" \
-        '{$executionId, $challengeToken, $action, inputs: {$username, $password}}')")
-code=$(finish_sign_in "$FUDI_URL" "$auth_id" "$response")
+sign_in_at_fudi
 
 start_step "The NDX's ThunderID accepts FUDI's sign-in"
 response=$(post "$IDP_BASE_URL/flow/execute" \
@@ -126,17 +162,11 @@ response=$(post "$IDP_BASE_URL/flow/execute" \
 code=$(finish_sign_in "$IDP_BASE_URL" "$ndx_auth_id" "$response")
 
 start_step "The portal gets a token with the citizen's NIC"
-response=$(curl -sS --max-time 10 "$IDP_BASE_URL/oauth2/token" \
-    --data-urlencode "grant_type=authorization_code" \
-    --data-urlencode "client_id=$CONSENT_PORTAL_CLIENT_ID" \
-    --data-urlencode "redirect_uri=$CONSENT_PORTAL_URL" \
-    --data-urlencode "code=$code" \
-    --data-urlencode "code_verifier=$PKCE_VERIFIER") ||
-    fail "no answer from $IDP_BASE_URL/oauth2/token"
-claims=$(field "$response" .access_token |
-    jq -cR 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | {iss, nic}')
-expected=$(jq -cn --arg iss "$IDP_ISSUER" --arg nic "$nic" '$ARGS.named')
-if [ "$claims" != "$expected" ]; then
-    fail "expected $expected, got $claims"
-fi
-echo "OK: $claims"
+check_token "$IDP_BASE_URL" "$IDP_ISSUER" "$CONSENT_PORTAL_CLIENT_ID" "$CONSENT_PORTAL_URL"
+
+start_step "$username signs in at FUDI for the passport app"
+start_sign_in "$FUDI_URL" "$PASSPORT_APP_CLIENT_ID" "$PASSPORT_APP_URL/apply" "openid profile email nic"
+sign_in_at_fudi
+
+start_step "The passport app gets a token with the citizen's NIC"
+check_token "$FUDI_URL" "$FUDI_URL" "$PASSPORT_APP_CLIENT_ID" "$PASSPORT_APP_URL/apply"

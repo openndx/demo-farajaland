@@ -32,7 +32,7 @@ To run them on their own, from the repository root:
 - **Mock data.** The providers read their mock data from this checkout, mounted read-only, so editing it needs no new image:
   - the Identity Registry API reads its `mock_data.json` and `Config.toml`;
   - the Civil Registry API reads its `mock_data.json`.
-- **Passport app.** It reaches the exchange through the API gateway at `host.docker.internal`, on `GATEWAY_PORT`, and asks for tokens with `OE_AUDIENCE` as the resource. Outside `init.sh`, set `M2M_CLIENT_ID` and `M2M_CLIENT_SECRET` in the shell first; otherwise the app starts without credentials and every query fails.
+- **Passport app.** It reaches the exchange through the API gateway at `host.docker.internal`, on `GATEWAY_PORT`, and asks for tokens with `OE_AUDIENCE` as the resource. The script also passes it FUDI's address, as `FUDI_URL` for the browser and `FUDI_INTERNAL_URL` for the container. Outside `init.sh`, set `M2M_CLIENT_ID` and `M2M_CLIENT_SECRET` in the shell first; otherwise the app starts without credentials and every query fails.
 
 ## Settings
 

@@ -56,6 +56,7 @@ Each member's tests run in its folder, as [CI](.github/workflows/ci.yml) runs th
 | Identity Registry Adapter | `members/identity-registry/data-sources/identity-registry-adapter` | `bal test`. CI runs it in the `ballerina/ballerina` image. |
 | Vehicle Registry API      | `members/vehicle-registry/data-sources/vehicle-registry-api`       | `pip install -r requirements-dev.txt`, then `pytest`       |
 | Civil Registry API        | `members/civil-registry/data-sources/civil-registry-api`           | `pip install -r requirements-dev.txt`, then `pytest`       |
+| Online passport app       | `members/immigration/applications/online-passport-app/server`      | `npm ci`, then `npm test`                                  |
 
 Before you push, also run the checks that match your change:
 
@@ -231,8 +232,8 @@ When you open the pull request:
 - **API gateway configuration and routes:**
   - each route file reads only the variables its list allows;
   - the gateway starts from `ndx/compose.yml` and loads every route.
-- **Citizen sign-in through FUDI:** FUDI and ThunderID start from their Compose files, and a demo citizen signs in through both.
-- **Identity Registry Adapter tests**, **Civil Registry tests** and **Vehicle Registry tests:** the commands in [Running Tests and Checks](#running-tests-and-checks).
+- **Citizen sign-in through FUDI:** FUDI and ThunderID start from their Compose files. A demo citizen signs in to the Consent Portal, through both, and to the passport app.
+- **Identity Registry Adapter tests**, **Civil Registry tests**, **Vehicle Registry tests** and **Passport app tests:** the commands in [Running Tests and Checks](#running-tests-and-checks).
 - **Build:** each member image and the `migrate` image builds from its Dockerfile, without being pushed.
 
 The [Docs CI](.github/workflows/docs-ci.yml) workflow runs `make mdlint`, `make linkcheck` and `make prose` when a pull request changes a Markdown file or a docs check setting, or deletes or renames any file. The prose check lists Vale's findings without failing; add a word it doesn't know to [`.github/styles/config/vocabularies/Farajaland/accept.txt`](.github/styles/config/vocabularies/Farajaland/accept.txt).

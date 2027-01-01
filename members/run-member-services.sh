@@ -80,6 +80,11 @@ setting GATEWAY_PORT 9081
 setting OE_AUDIENCE http://api.openndx.local
 PORT_SETTINGS="IDENTITY_REGISTRY_PORT IDENTITY_REGISTRY_ADAPTER_PORT CIVIL_REGISTRY_PORT PASSPORT_APP_PORT GATEWAY_PORT"
 
+# FUDI, where the passport app signs citizens in: its address for the browser,
+# and for the app's container.
+setting FUDI_URL http://localhost:8091
+setting FUDI_INTERNAL_URL http://host.docker.internal:8091
+
 # Images built from this checkout get a local tag, so a local build never
 # replaces a published image in Docker's image cache.
 IDENTITY_REGISTRY_LOCAL_IMAGE="farajaland/identity-registry-api:local"
@@ -331,6 +336,9 @@ run_passport_app() {
         -e "TOKEN_URL=http://host.docker.internal:${GATEWAY_PORT}/oauth2/token" \
         -e "TOKEN_RESOURCE=${OE_AUDIENCE}" \
         -e "TOKEN_SCOPE=getdata" \
+        -e "FUDI_URL=${FUDI_URL}" \
+        -e "FUDI_JWKS_URL=${FUDI_INTERNAL_URL}/oauth2/jwks" \
+        -e "FUDI_CLIENT_ID=PASSPORT_APP" \
         --add-host=host.docker.internal:host-gateway \
         --restart unless-stopped \
         "$PREPARED_IMAGE"

@@ -17,6 +17,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in fudi/.env}
       NDX_CLIENT_SECRET: ${NDX_CLIENT_SECRET:?Set NDX_CLIENT_SECRET in fudi/.env}
       NDX_CALLBACK_URL: ${NDX_CALLBACK_URL:?Set NDX_CALLBACK_URL in fudi/.env}
+      PASSPORT_APP_URL: ${PASSPORT_APP_URL:?Set PASSPORT_APP_URL in fudi/.env}
       MOCK_USER_PASSWORD: ${MOCK_USER_PASSWORD:?Set MOCK_USER_PASSWORD in fudi/.env}
     volumes:
       # Docker fills an empty fudi-db with the image's initial databases.
