@@ -18,7 +18,7 @@ app.use(express.urlencoded({ extended: true }));
 // API Routes
 app.use('/api', graphqlRouter);
 
-// What the client needs to sign a citizen in: it is built before this is known
+// What the client needs to sign a citizen in
 app.get('/api/config', (req: Request, res: Response) => {
   res.json({ fudiUrl: fudi.url, fudiClientId: fudi.clientId });
 });

@@ -7,7 +7,6 @@ WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm ci
 COPY client/ .
-# The build needs no settings: the running server tells the client where FUDI is.
 RUN npm run build
 
 # Build Stage for Server

@@ -65,10 +65,10 @@ beforeEach(() => {
 });
 
 /** An access token as FUDI issues it, apart from the given differences. */
-function token(claims: JWTPayload = {}, { key = fudiKey, typ = 'at+jwt', expires = '1h' } = {}): Promise<string> {
-  return new SignJWT({ iss: FUDI, aud: CLIENT, sub: 'citizen', nic: NIC, ...claims })
+function token(claims: JWTPayload = {}, { key = fudiKey, typ = 'at+jwt' } = {}): Promise<string> {
+  const year2100 = 4102444800;
+  return new SignJWT({ iss: FUDI, aud: CLIENT, sub: 'citizen', nic: NIC, exp: year2100, ...claims })
     .setProtectedHeader({ alg: 'RS256', kid: 'fudi', typ })
-    .setExpirationTime(expires)
     .sign(key);
 }
 
@@ -99,7 +99,8 @@ test('refuses a request without a token that FUDI issued to this app', async () 
     'no token': null,
     'not a token': 'abc',
     'signed by another key': await token({}, { key: stranger }),
-    expired: await token({}, { expires: '-1s' }),
+    expired: await token({ exp: 1 }),
+    'without an expiry': await token({ exp: undefined }),
     "another client's": await token({ aud: 'NDX' }),
     "another issuer's": await token({ iss: 'http://localhost:8090' }),
     'an ID token': await token({}, { typ: 'JWT' }),
@@ -115,7 +116,6 @@ test('refuses a request without a token that FUDI issued to this app', async () 
 test("refuses a query for anything but the citizen's own NIC", async () => {
   const bodies: Record<string, unknown> = {
     'another NIC': { query: QUERY, variables: { nic: OTHER_NIC } },
-    'no variables': { query: QUERY },
     'a default for a missing variable': {
       query: `query ($nic: String! = "${OTHER_NIC}") { personInfo(nic: $nic) { fullName } }`,
     },

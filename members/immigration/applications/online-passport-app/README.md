@@ -30,7 +30,7 @@ The app has two parts, each with its versions in its own `package.json`:
 
 5. **The form fills in** from the answer's data. If the server refuses the citizen's token with HTTP 401, the app sends them to FUDI to sign in again. Any other error, or an answer without `personInfo`, shows a notification instead.
 
-**Sign out**, in the header, removes the tokens and the submitted application from the browser, and signs the citizen out of FUDI.
+**Sign out**, in the header, removes the tokens and the submitted application from the browser tab, and returns to the home page through FUDI's sign-out.
 
 The other screens don't call the exchange:
 
@@ -43,40 +43,30 @@ The other screens don't call the exchange:
 
 In the Farajaland stack, `members/run-member-services.sh` runs the published image with the settings below; see [Member services](../../../README.md).
 
-The two ways below need the rest of the stack, and port 3000. So start the stack, then stop its own passport app:
-
-```bash
-docker stop online-passport-app
-```
+The two ways below need the rest of the stack, so start it first.
 
 ### With Docker
 
-In Bash, from this folder. `scripts/settings.sh` reads each setting as `init.sh` does: from your shell if it's set there, otherwise from `ndx/.env`.
+Replace the stack's passport app with one built from this checkout. From the repository root:
 
 ```bash
-. ../../../../scripts/settings.sh
-setting GATEWAY_PORT 9081
-setting OE_AUDIENCE http://api.openndx.local
-setting PASSPORT_CLIENT_SECRET 1234
-setting FUDI_URL http://localhost:8091
-setting FUDI_INTERNAL_URL http://host.docker.internal:8091
-docker build -t farajaland/online-passport-app:local .
-docker run --rm -p 3000:3000 \
-  --add-host=host.docker.internal:host-gateway \
-  -e "TOKEN_URL=http://host.docker.internal:${GATEWAY_PORT}/oauth2/token" \
-  -e "NDX_GRAPHQL_API_URL=http://host.docker.internal:${GATEWAY_PORT}/public/graphql" \
-  -e "TOKEN_RESOURCE=${OE_AUDIENCE}" \
-  -e CLIENT_ID=passport-app -e "CLIENT_SECRET=${PASSPORT_CLIENT_SECRET}" \
-  -e "FUDI_URL=${FUDI_URL}" -e "FUDI_JWKS_URL=${FUDI_INTERNAL_URL}/oauth2/jwks" \
-  -e FUDI_CLIENT_ID=PASSPORT_APP \
-  farajaland/online-passport-app:local
+M2M_CLIENT_ID=passport-app M2M_CLIENT_SECRET=1234 PASSPORT_APP_BUILD_LOCAL=true \
+  ./members/run-member-services.sh passport-app
 ```
+
+The secret is `PASSPORT_CLIENT_SECRET` in `ndx/.env`.
 
 ### For Development
 
-With Node.js 20.19 or later, or 22.12 or later (Vite's requirement):
+With Node.js 20.19 or later, or 22.12 or later (Vite and the server's `jose` need it):
 
-1. Let FUDI return citizens to the Vite dev server, which has another address. From the repository root:
+1. Stop the stack's own passport app, which uses port 3000:
+
+   ```bash
+   docker stop online-passport-app
+   ```
+
+2. Let FUDI return citizens to the Vite dev server, which has another address. From the repository root:
 
    ```bash
    PASSPORT_APP_URL=http://localhost:5174 docker compose -f fudi/compose.yml up -d --force-recreate --wait fudi
@@ -84,7 +74,7 @@ With Node.js 20.19 or later, or 22.12 or later (Vite's requirement):
 
    FUDI accepts only that address until you run the command again without `PASSPORT_APP_URL`.
 
-2. Put the [settings](#settings) in `server/.env`. Outside Docker, the stack is on `localhost`:
+3. Put the [settings](#settings) in `server/.env`. Outside Docker, the stack is on `localhost`:
 
    ```dotenv
    TOKEN_URL=http://localhost:9081/oauth2/token
@@ -96,7 +86,7 @@ With Node.js 20.19 or later, or 22.12 or later (Vite's requirement):
    FUDI_CLIENT_ID=PASSPORT_APP
    ```
 
-3. Start both parts, from this folder:
+4. Start both parts, from this folder:
 
    ```bash
    npm install
@@ -128,7 +118,7 @@ The server reads these from its environment, or from a `.env` file in its workin
 | `FUDI_JWKS_URL`       | none                       | Where the server gets the keys that check FUDI's tokens. In the stack, `/oauth2/jwks` at `FUDI_INTERNAL_URL` in `ndx/.env`. |
 | `FUDI_CLIENT_ID`      | none                       | The app's client ID in FUDI, which is also the audience of the citizen's tokens. In the stack, `PASSPORT_APP`.              |
 
-The server doesn't start without the three `FUDI_*` settings. Without `TOKEN_URL`, `CLIENT_ID` or `CLIENT_SECRET`, every query fails.
+The server doesn't start without the three `FUDI_*` settings. Without `TOKEN_URL`, `CLIENT_ID`, `CLIENT_SECRET` or `NDX_GRAPHQL_API_URL`, every query fails.
 
 ## Endpoints
 
@@ -145,6 +135,8 @@ The server answers:
   | 500    | `INTERNAL_SERVER_ERROR` | The app's own token can't be fetched, or the exchange can't be reached.                        |
 
   If the exchange answers with an HTTP error, the server returns that status, with the exchange's first error message and code, or `GraphQL request failed` and `INTERNAL_SERVER_ERROR`. But 401 and 403 become 502, because they are about the app's own token, not the citizen's.
+
+  A body that isn't valid JSON gets 400, and one over 100 kB gets 413, both as an HTML page from Express.
 
 - **`GET /api/config`** tells the client where to sign the citizen in: `{"fudiUrl":"http://localhost:8091","fudiClientId":"PASSPORT_APP"}`.
 - **`GET /api/health`** returns the server's status and the time, such as `{"status":"ok","timestamp":"2026-12-16T14:36:15.444Z"}`.

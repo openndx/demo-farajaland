@@ -119,22 +119,14 @@ export function usePersonInfo(nic: string): UsePersonInfoResult {
             return await loadPersonInfo();
           }
         }
-
-        toast({
-          title: 'Failed to load details',
-          description:
-            error.message ||
-            'Could not retrieve your information from the national database.',
-          variant: 'destructive',
-        });
-        return null;
       }
 
-      // Handle a server that failed or can't be reached
       if (error) {
         toast({
           title: 'Failed to load details',
+          // Only a GraphQL error's message is meant for the citizen
           description:
+            (CombinedGraphQLErrors.is(error) && error.message) ||
             'Could not retrieve your information from the national database.',
           variant: 'destructive',
         });
