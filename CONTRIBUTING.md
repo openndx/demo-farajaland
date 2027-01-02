@@ -128,7 +128,7 @@ Draw a diagram in draw.io only when Mermaid can't lay it out legibly, such as th
 - **Style.**
   - Give it a white background, so it looks the same in dark mode, and plain-text labels (Formatted Text off), so the SVG holds real text.
   - Use the colours above, a dashed line for identity or audit traffic, and a legend for both.
-  - Draw a boundary as a tinted area without an outline. If it holds other areas, as the one around the exchange does, draw a solid outline instead. A dashed line always means identity or audit traffic.
+  - Draw a boundary as a tinted area without an outline, so a dashed line always means identity or audit traffic.
   - Give each connection a route of its own, so no two lines run on top of each other.
 - **Alt text.** Write alt text that says what the diagram shows. Keep its facts in the prose too, since search doesn't read images.
 
