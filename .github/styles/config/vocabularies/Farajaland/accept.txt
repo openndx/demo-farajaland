@@ -6,6 +6,7 @@
 (?i)Dockerfiles?
 (?i)ESLint
 (?i)Farajaland
+FUDI('s)?
 (?i)hardcode
 (?i)jq
 (?i)lookups?

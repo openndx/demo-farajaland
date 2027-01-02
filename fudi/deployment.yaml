@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# FUDI's ThunderID configuration: where it serves, over plain HTTP. ThunderID's
+# built-in defaults cover the rest.
+#
+# The values are literals because ThunderID's setup.sh reads them from this file
+# before ThunderID substitutes the environment variables.
+#
+# No Direct API secret is set, so FUDI refuses every call to ThunderID's Direct
+# API, which nothing here uses. setup.sh prints a secret, but it opens nothing.
+server:
+  hostname: "0.0.0.0"
+  public_url: "http://localhost:8091"
+  http_only: true
+  port: 8091

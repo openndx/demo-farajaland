@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Lanka Software Foundation
 
-# Master script to run both NDX infrastructure and member services
+# Master script to run FUDI, the NDX infrastructure and the member services
 # Usage: ./init.sh
 #
 # Environment Variables:
@@ -28,11 +28,13 @@ NC='\033[0m' # No Color
 # Directories
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 NDX_DIR="${SCRIPT_DIR}/ndx"
+FUDI_DIR="${SCRIPT_DIR}/fudi"
 MEMBERS_DIR="${SCRIPT_DIR}/members"
 
-# Settings shared with Docker Compose, read from ndx/.env (a variable set in the
-# shell overrides it). The secrets must match what Compose gives ThunderID and
-# the OpenNDX services, so this script must not keep its own copies.
+# Settings shared with Docker Compose, read from ndx/.env or fudi/.env (a
+# variable set in the shell overrides them). The secrets must match what Compose
+# gives ThunderID and the OpenNDX services, so this script must not keep its own
+# copies.
 . "${SCRIPT_DIR}/scripts/settings.sh"
 setting IDP_PORT 8090
 setting IDP_ISSUER "http://localhost:${IDP_PORT}"
@@ -40,7 +42,7 @@ setting DB_USER exchange
 setting CONSENT_PORTAL_URL http://localhost:5173
 setting ADMIN_CLI_SECRET 1234
 setting PASSPORT_CLIENT_SECRET 1234
-setting MOCK_USER_PASSWORD 'Abc12#45'
+setting MOCK_USER_PASSWORD 'Abc12#45' "${FUDI_DIR}/.env"
 setting PASSPORT_APP_PORT 3000
 setting GATEWAY_PORT 9081
 setting GATEWAY_ADMIN_PORT 9180
@@ -93,19 +95,24 @@ cleanup() {
     bash "$MEMBERS_DIR/run-member-services.sh" stop ||
         print_warning "Could not stop the member services. Run ./members/run-member-services.sh stop"
 
-    # Stop docker compose services
-    print_info "Stopping NDX infrastructure services..."
-    
     # Remove volumes based on CLEAN_START environment variable
     # Set CLEAN_START=false to preserve data between runs
-    cd "$NDX_DIR"
+    local compose_down=(docker compose down)
     if [ "${CLEAN_START:-true}" = "true" ]; then
         print_info "Removing volumes (set CLEAN_START=false to preserve data)..."
-        docker compose down -v
+        compose_down+=(-v)
     else
         print_info "Preserving volumes..."
-        docker compose down
     fi
+
+    # Stop docker compose services. A failure to stop FUDI must not leave the
+    # NDX running.
+    print_info "Stopping FUDI..."
+    (cd "$FUDI_DIR" && "${compose_down[@]}") ||
+        print_warning "Could not stop FUDI. Run docker compose down in $FUDI_DIR"
+    print_info "Stopping NDX infrastructure services..."
+    cd "$NDX_DIR"
+    "${compose_down[@]}"
 
     print_success "All services stopped"
     exit $exit_code
@@ -138,14 +145,11 @@ if ! command -v jq &> /dev/null; then
     exit 1
 fi
 
-# Known ThunderID 1.1.1 issue: it HTML-escapes the password typed at sign-in
-# (& becomes &amp;) but stores a password it imports as given, so the demo
-# citizen cannot sign in if MOCK_USER_PASSWORD contains & < > ' or ". The
-# password itself is fine, so warn rather than refuse it.
+# The password itself is fine, so warn rather than refuse it.
 warn_mock_user_password() {
     case "$MOCK_USER_PASSWORD" in
         *[\&\<\>\'\"]*)
-            print_warning "MOCK_USER_PASSWORD contains & < > ' or \". Because of a ThunderID 1.1.1 issue, the demo citizen cannot sign in with it (see ndx/config/thunderid/README.md)."
+            print_warning "MOCK_USER_PASSWORD contains & < > ' or \". Because of a ThunderID 1.1.2 issue, the demo citizens cannot sign in with it (see fudi/README.md)."
             ;;
     esac
 }
@@ -169,6 +173,19 @@ echo ""
 # needed for this local-only stack.
 export IDP_PORT
 THUNDERID_URL=localhost:${IDP_PORT}
+
+# FUDI holds the citizens' accounts and is not part of the NDX, so it has a
+# Compose stack of its own. Its setup imports the demo citizens.
+print_info "Starting FUDI, the citizens' identity provider (docker compose)..."
+cd "$FUDI_DIR"
+if ! docker compose up -d --wait --wait-timeout 180 fudi; then
+    # Shown here because cleanup() removes the containers, and their logs.
+    print_error "FUDI did not start. The end of its logs:"
+    docker compose logs --tail 40
+    exit 1
+fi
+print_success "FUDI is ready"
+echo ""
 
 # Start NDX infrastructure services
 print_info "Starting NDX infrastructure services (docker compose)..."
@@ -244,11 +261,12 @@ for i in $(seq 1 30); do
     sleep 2
 done
 
-# The Consent Portal client, CORS, the OE resource server and the Citizen user
-# type are infrastructure - provisioned declaratively at startup by
-# thunderid-setup's in-process bootstrap (config/thunderid/bootstrap/*.yaml,
-# see compose.yml). Nothing left for this script to POST for those; the client
-# id below just has to agree with those files (see ndx/.env).
+# The Consent Portal client, CORS, the OE resource server, the Citizen user type
+# and the sign-in through FUDI are infrastructure - provisioned declaratively at
+# startup by thunderid-setup's in-process bootstrap
+# (config/thunderid/bootstrap/*.yaml, see compose.yml). Nothing left for this
+# script to POST for those; the client id below just has to agree with those
+# files (see ndx/.env).
 PORTAL_CLIENT_ID="CONSENT_PORTAL_APP"
 
 print_success "ThunderID infra apps, CORS, and the OE resource server were already provisioned by thunderid-setup"
@@ -329,16 +347,6 @@ thunderid_import_resource "Passport Application" \
 print_info "Passport Application Client ID: $M2M_CLIENT_ID"
 echo ""
 
-# The demo citizen user gets the same treatment as the passport app above:
-# not exchange infrastructure, so registered explicitly at runtime rather
-# than as part of ThunderID's own boot sequence (see
-# config/thunderid/demo-citizens/mock-user.yaml).
-print_info "Registering the demo citizen user..."
-thunderid_import_resource "Demo citizen user (suresh)" \
-    "$NDX_DIR/config/thunderid/demo-citizens/mock-user.yaml" \
-    "{{ .MOCK_USER_PASSWORD }}" "$MOCK_USER_PASSWORD"
-print_info "Demo citizen username: suresh"
-echo ""
 # The API gateway loads its routes from config/gateway/apis/ when it starts
 # (see ndx/config/gateway/README.md). Wait until it serves them.
 print_info "Checking API gateway readiness..."
@@ -365,10 +373,6 @@ print_info "Application Name: Passport Application"
 print_info "Client ID:        $M2M_CLIENT_ID"
 print_info "Client Secret:    $M2M_CLIENT_SECRET"
 print_success "=========================================="
-echo ""
-print_info "Mock user - Username: suresh"
-print_info "Mock user - Password: $MOCK_USER_PASSWORD"
-warn_mock_user_password
 echo ""
 
 # Start member services
@@ -406,9 +410,11 @@ echo ""
 print_info "Please open the passport application in your browser:"
 print_info "  URL: http://localhost:${PASSPORT_APP_PORT}"
 echo ""
-print_info "Login with the following credentials:"
+print_info "Sign in to the Consent Portal, through FUDI, with:"
 print_info "  Username:   suresh"
 print_info "  Password:   $MOCK_USER_PASSWORD"
+print_info "More demo citizens, with the same password: fudi/bootstrap/demo-citizens.yaml"
+warn_mock_user_password
 echo ""
 print_info "This will allow you to provide consent for the application."
 print_info "=========================================="

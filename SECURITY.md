@@ -38,17 +38,17 @@ We appreciate your responsible disclosure and will acknowledge your contribution
 This policy covers what this repository publishes:
 
 - the member services' code and the images built from it;
-- `init.sh` and `members/run-member-services.sh`;
-- the stack's configuration in `ndx/`;
+- `init.sh`, `members/run-member-services.sh` and the scripts in `scripts/`;
+- the configuration in `ndx/` and `fudi/`;
 - the workflows in `.github/workflows/`.
 
 It doesn't cover:
 
 - **The demo's local-only setup**, which works as intended and which [Architecture](docs/ARCHITECTURE.md#what-is-exposed) describes:
-  - the secrets committed in `ndx/.env` and in the member services, which are demo values;
+  - the secrets committed in `ndx/.env`, `fudi/.env` and the member services, which are demo values;
   - plain HTTP unless the gateway's HTTPS listener is turned on;
   - the member services and the passport app's server, which have no sign-in and publish their ports on every network interface;
-  - ThunderID's demo admin account.
+  - the demo admin accounts of ThunderID and FUDI, and FUDI's port, which is open on every network interface.
 - **OpenNDX itself**, that is, the Orchestration Engine, Policy Decision Point, Consent Engine and Consent Portal. Please report those to [openndx/openndx](https://github.com/openndx/openndx/security/policy).
 - **The third-party projects the stack runs**, such as ThunderID, the WSO2 API Platform gateway, PostgreSQL and the Argus audit service. Please report those to the project concerned.
 

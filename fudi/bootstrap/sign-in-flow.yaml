@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# FUDI's sign-in page, and the steps behind it. Unlike ThunderID's default
+# sign-in flow, it names FUDI and the service the citizen is signing in to, and
+# links to neither sign-up nor password reset, which are off (ndx-client.yaml).
+# The {{ t(...) }} texts are ThunderID's own. theme.yaml styles the page, its
+# fudi-... classes included.
+resource_type: flow
+id: 01900000-0000-7000-8000-0000000000c1
+name: FUDI Sign-in
+handle: fudi-sign-in
+flowType: AUTHENTICATION
+nodes:
+  - id: start
+    type: START
+    onSuccess: prompt_credentials
+  - id: prompt_credentials
+    type: PROMPT
+    meta:
+      components:
+        - id: brand
+          type: STACK
+          direction: row
+          justify: center
+          classes: fudi-brand
+          components:
+            - id: brand_logo
+              type: IMAGE
+              src: /gate/assets/images/fudi.svg
+              # Empty, because the name beside the logo says the same.
+              alt: ""
+              height: "56"
+            - id: brand_text
+              type: STACK
+              align: flex-start
+              gap: 0
+              components:
+                - id: brand_name
+                  type: TEXT
+                  classes: fudi-name
+                  label: FUDI
+                - id: brand_tagline
+                  type: TEXT
+                  variant: BODY_2
+                  align: left
+                  label: Farajaland Unique Digital Identity
+        - id: heading
+          type: STACK
+          gap: 0
+          components:
+            - id: title
+              type: TEXT
+              variant: HEADING_1
+              label: "{{ t(signin:forms.credentials.title) }}"
+            - id: subtitle
+              type: TEXT
+              variant: BODY_2
+              label: "to continue to {{ meta(application.name) }}"
+        - id: credentials
+          type: BLOCK
+          components:
+            - id: input_username
+              type: TEXT_INPUT
+              ref: username
+              required: true
+              label: "{{ t(signin:forms.credentials.fields.username.label) }}"
+            - id: input_password
+              type: PASSWORD_INPUT
+              ref: password
+              required: true
+              label: "{{ t(signin:forms.credentials.fields.password.label) }}"
+            - id: action_sign_in
+              type: ACTION
+              variant: PRIMARY
+              eventType: SUBMIT
+              label: "{{ t(signin:forms.credentials.actions.submit.label) }}"
+    prompts:
+      - inputs:
+          - ref: input_username
+            identifier: username
+            type: TEXT_INPUT
+            required: true
+          - ref: input_password
+            identifier: password
+            type: PASSWORD_INPUT
+            required: true
+        action:
+          ref: action_sign_in
+          nextNode: credentials_auth
+  - id: credentials_auth
+    type: TASK_EXECUTION
+    executor:
+      name: CredentialsAuthExecutor
+    onSuccess: authorization_check
+    onIncomplete: prompt_credentials
+  - id: authorization_check
+    type: TASK_EXECUTION
+    executor:
+      name: AuthorizationExecutor
+    onSuccess: auth_assert
+  - id: auth_assert
+    type: TASK_EXECUTION
+    executor:
+      name: AuthAssertExecutor
+    onSuccess: end
+  - id: end
+    type: END

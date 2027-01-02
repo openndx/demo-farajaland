@@ -7,10 +7,11 @@ This file provides guidance to AI coding agents working with code in this reposi
 The stack runs in Docker, so it has no build step. These commands start it, check it, and test the member services.
 
 ```bash
-./init.sh                                          # start the exchange and the member services; Ctrl+C stops both
+./init.sh                                          # start FUDI, the exchange and the member services; Ctrl+C stops them all
 CLEAN_START=false ./init.sh                        # the same, but keep the volumes when it stops
 ./members/run-member-services.sh help              # start, build, stop or check the member services on their own
-docker compose -f ndx/compose.yml config --quiet   # check the Compose file, as CI does
+docker compose -f ndx/compose.yml config --quiet   # check a Compose file, as CI does; fudi/compose.yml too
+scripts/check-citizen-sign-in.sh                   # sign a demo citizen in through both ThunderIDs, as CI does; both must run
 make setup                                         # install the git hook, which adds license headers and lints the staged Markdown
 make license                                       # add the SPDX header to files that lack it; license-check fails on them, as CI does (need Docker)
 make docs-check                                    # markdownlint, lychee, Vale and the diagram check (lychee and Vale need Docker)
@@ -19,7 +20,7 @@ make diagrams                                      # export each .drawio diagram
 make help                                          # every make target
 ```
 
-- **Settings.** `init.sh` and `members/run-member-services.sh` read their settings from `ndx/.env`, and a variable set in the shell overrides it for one run.
+- **Settings.** Docker Compose and the scripts read the settings from `ndx/.env`, and FUDI's from `fudi/.env`. A variable set in the shell overrides both files for one run.
 - **`CLEAN_START`.** It is the exception: it is read from the shell only. Only `CLEAN_START=true`, the default, makes `init.sh` remove the volumes when it stops, whatever stopped it.
 - **Tests.** Each member's tests run in its folder, as `.github/workflows/ci.yml` runs them:
   - **Identity Registry Adapter:** `bal test`. CI runs it in the `ballerina/ballerina` image.
@@ -29,25 +30,28 @@ make help                                          # every make target
   - the Markdown, with markdownlint, lychee and Vale (Docs CI, advisory for Vale), when a pull request changes a doc or deletes a file;
   - the shell scripts, with ShellCheck;
   - which variables the gateway's route files read, and that the gateway loads those files;
+  - that a demo citizen can sign in through FUDI;
   - that each diagram's `.svg` is up to date;
   - that every image builds.
 
 ## Architecture
 
-A consumer app sends a GraphQL query to the API gateway, which passes it to the OpenNDX **Orchestration Engine**. The OE asks the **Policy Decision Point** for a decision on each field, and the **Consent Engine** for the citizen's consent when a field needs it, then queries the member organizations' services and merges their answers. When consent is missing, the app opens the **Consent Portal**, where the citizen signs in with **ThunderID** and decides.
+A consumer app sends a GraphQL query to the API gateway, which passes it to the OpenNDX **Orchestration Engine**. The OE asks the **Policy Decision Point** for a decision on each field, and the **Consent Engine** for the citizen's consent when a field needs it, then queries the member organizations' services and merges their answers. When consent is missing, the app opens the **Consent Portal**, where the citizen signs in and decides. The exchange's **ThunderID** signs the citizen in through **FUDI**, a second ThunderID that holds the citizens' accounts.
 
 - **`ndx/`** is the exchange, run by Docker Compose (`ndx/compose.yml`). It holds:
   - the WSO2 API Platform gateway (`gateway-controller` and the `api-gateway` runtime), whose routes are in `ndx/config/gateway/apis/`;
   - OpenNDX's OE, PDP, CE and Consent Portal, from pinned images;
-  - ThunderID;
+  - ThunderID, the exchange's identity provider;
   - the Argus audit service;
   - PostgreSQL;
   - the one-shot `migrate` service (`ndx/migrations/`), which creates the databases and loads the demo field policies and access grants.
 
   Related files:
-  - **`ndx/.env`** holds every setting, including the committed demo secrets.
+  - **`ndx/.env`** holds the settings, including the committed demo secrets.
   - **`ndx/schema.graphql`** maps each consumer field to a provider field with `@sourceInfo`.
   - **`ndx/config/openndx/oe.yaml`** lists the providers and how the OE authenticates to each.
+
+- **`fudi/`** is FUDI, the citizens' identity provider, with its own Compose project (`fudi/compose.yml`) and settings (`fudi/.env`). It is outside the exchange: keep citizens' accounts out of `ndx/`, and the exchange's clients and users out of `fudi/`. `ndx/config/thunderid/bootstrap/08-fudi-login.yaml` and `fudi/bootstrap/ndx-client.yaml` are the two halves of the connection between them.
 
 - **`members/`** holds the member organizations' services. `members/run-member-services.sh` runs them with `docker run`, outside Compose:
   - the Identity Registry API, a REST API in Ballerina, and the Identity Registry Adapter, a GraphQL data integrator in front of it;
@@ -70,8 +74,8 @@ A consumer app sends a GraphQL query to the API gateway, which passes it to the 
   - Leave out history (what it used to do, what was removed or renamed, which PR changed it) and time words such as "currently", "new" and "no longer". Commit messages and PRs keep the history.
   - Cover errors, defaults, limits and empty input, not only the usual case.
   - State each fact once, where it is defined, and link to it:
-    - versions in `ndx/compose.yml`, `ndx/.env`, `Ballerina.toml`, `requirements.txt` and `package.json`;
-    - settings in `ndx/.env`;
+    - versions in `ndx/compose.yml`, `ndx/.env`, `fudi/.env`, `Ballerina.toml`, `requirements.txt` and `package.json`;
+    - settings in `ndx/.env`, and FUDI's in `fudi/.env`;
     - a member's API in its README and spec.
   - Write short sentences in plain words. Keep names, codes and values exact, and use one term per concept.
   - Mark planned features as planned, copy examples from a real run, and start each section with its point.
@@ -90,7 +94,7 @@ A consumer app sends a GraphQL query to the API gateway, which passes it to the 
   - Fix the root cause, not the symptom: no special case, retry or sleep that hides a problem, and no ignored error. If the cause can't be fixed in the same PR, file an issue and link it.
   - No hacks: no commented-out or dead code, copied logic, magic values or global mutable state. A disabled check or skipped test carries a comment saying why.
   - Keep concerns separate: request handling, the rules and the data each stay in their own place, and vendor-specific code stays behind an interface.
-  - Read anything that differs between deployments, such as a URL, port, timeout or credential, from configuration (`ndx/.env` for the stack), with its default documented; never hardcode it.
+  - Read anything that differs between deployments, such as a URL, port, timeout or credential, from configuration (`ndx/.env` for the stack, `fudi/.env` for FUDI), with its default documented; never hardcode it.
   - Stay country-agnostic: no real country's names, ID formats, currencies, laws or other terms. Examples and sample data use Farajaland, a fictional country. The copyright holder's name in a license header is fine.
   - Fail closed: an authentication, authorization or consent failure or error denies the request.
   - Validate input at the edge, before anything is written, and take the caller's identity from the verified token.

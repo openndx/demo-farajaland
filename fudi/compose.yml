@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# FUDI (Farajaland Unique Digital Identity): the ThunderID that holds the
+# citizens' accounts. It is not part of the NDX. It has its own settings
+# (fudi/.env), network and volumes, and the NDX's ThunderID signs citizens in
+# through it as an OpenID Connect client (bootstrap/ndx-client.yaml).
+
+services:
+  # Generates the keys, imports the files in bootstrap/ and exits. The import
+  # updates what exists, so it is safe on every start.
+  fudi-setup:
+    image: &thunderid ghcr.io/thunder-id/thunderid:${THUNDERID_IMAGE_TAG:?Set THUNDERID_IMAGE_TAG in fudi/.env}
+    command: ./setup.sh
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in fudi/.env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in fudi/.env}
+      NDX_CLIENT_SECRET: ${NDX_CLIENT_SECRET:?Set NDX_CLIENT_SECRET in fudi/.env}
+      NDX_CALLBACK_URL: ${NDX_CALLBACK_URL:?Set NDX_CALLBACK_URL in fudi/.env}
+      MOCK_USER_PASSWORD: ${MOCK_USER_PASSWORD:?Set MOCK_USER_PASSWORD in fudi/.env}
+    volumes:
+      # Docker fills an empty fudi-db with the image's initial databases.
+      - fudi-db:/opt/thunderid/database
+      - fudi-certs:/opt/thunderid/config/certs
+      - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
+      # ThunderID also imports the folders inside its own bootstrap/.
+      - ./bootstrap:/opt/thunderid/bootstrap/fudi:ro
+    restart: "no"
+
+  fudi:
+    image: *thunderid
+    depends_on:
+      fudi-setup:
+        condition: service_completed_successfully
+    ports:
+      # On every interface, FUDI's console included: fudi/README.md says why.
+      - "8091:8091"
+    volumes:
+      - fudi-db:/opt/thunderid/database
+      - fudi-certs:/opt/thunderid/config/certs:ro
+      - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
+      # Served at /gate/assets/images/fudi.svg, for the sign-in page.
+      - ./logo.svg:/opt/thunderid/apps/gate/assets/images/fudi.svg:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:8091/health/readiness || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  fudi-db:
+  fudi-certs:

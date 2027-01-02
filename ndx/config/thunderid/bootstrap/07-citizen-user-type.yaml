@@ -1,45 +1,40 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Lanka Software Foundation
 
-# The demo citizens' user type. Consent Engine matches the nic claim
-# (IDP_SUBJECT_CLAIM in ndx/.env) against a consent's owner ID, which the OE
-# takes from the query's nic argument, so a citizen's nic is their NIC in the
-# mock providers' data: "FL-" and 10 digits. The demo citizen itself is
-# config/thunderid/demo-citizens/mock-user.yaml, imported by init.sh.
+# The NDX's record of a citizen, whose account is in FUDI. ThunderID creates it at
+# the citizen's first sign-in, and stores only sub, their ID in FUDI (see "How
+# Citizens Sign In" in ndx/config/thunderid/README.md).
+#
+# The other attributes are declared because a token can only carry declared
+# ones. They are optional because ThunderID would store them if they were
+# required. Consent Engine matches the nic claim (IDP_SUBJECT_CLAIM in ndx/.env)
+# against a consent's owner ID, which the OE takes from the query's nic argument.
+#
+# allowSelfRegistration lets the sign-in flow create the record. Citizens can't
+# sign up here: isRegistrationFlowEnabled is false in 04-consent-portal.yaml.
 resource_type: user_type
 id: 01900000-0000-7000-8000-000000000032
 category: user
 name: Citizen
 ouHandle: default
-allowSelfRegistration: false
+allowSelfRegistration: true
 systemAttributes:
-  display: username
+  display: sub
 schema:
-  username:
+  sub:
     type: string
-    displayName: Username
-    required: true
+    displayName: FUDI ID
+    required: false
     unique: true
   nic:
     type: string
     displayName: National Identity Card Number
-    required: true
-    unique: true
-    regex: "^FL-[0-9]{10}$"
+    required: false
   email:
     type: string
     displayName: Email
-    required: true
+    required: false
   given_name:
     type: string
     displayName: First Name
     required: false
-  family_name:
-    type: string
-    displayName: Last Name
-    required: false
-  password:
-    type: string
-    displayName: Password
-    required: false
-    credential: true

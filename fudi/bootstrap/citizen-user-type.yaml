@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2027 Lanka Software Foundation
+
+# A citizen's FUDI account. Citizens sign in with username and password. Their
+# nic is their NIC in the member registries' data, "FL-" and 10 digits, and
+# reaches the NDX as a token claim (ndx-client.yaml).
+resource_type: user_type
+id: 01900000-0000-7000-8000-000000000032
+category: user
+name: Citizen
+ouHandle: default
+allowSelfRegistration: false
+systemAttributes:
+  display: username
+schema:
+  username:
+    type: string
+    displayName: Username
+    required: true
+    unique: true
+  nic:
+    type: string
+    displayName: National Identity Card Number
+    required: true
+    unique: true
+    regex: "^FL-[0-9]{10}$"
+  email:
+    type: string
+    displayName: Email
+    required: true
+  given_name:
+    type: string
+    displayName: First Name
+    required: false
+  family_name:
+    type: string
+    displayName: Last Name
+    required: false
+  password:
+    type: string
+    displayName: Password
+    required: false
+    credential: true
