@@ -3,7 +3,8 @@
  * Copyright (c) 2026 Lanka Software Foundation
  */
 
-import {CombinedGraphQLErrors, gql} from '@apollo/client';
+import {CombinedGraphQLErrors, gql, ServerError} from '@apollo/client';
+import { useAuth } from 'react-oidc-context';
 import { useToast } from './use-toast';
 import {useLazyQuery} from "@apollo/client/react";
 
@@ -70,10 +71,12 @@ function waitForConsentGranted(): Promise<void> {
  * Handles loading states, error messages via toast notifications,
  * and graceful degradation if data fetch fails.
  *
+ * @param nic - The signed-in citizen's NIC: the server refuses any other
  * @returns Object with loadPersonInfo function and loading state
  */
-export function usePersonInfo(): UsePersonInfoResult {
+export function usePersonInfo(nic: string): UsePersonInfoResult {
   const { toast } = useToast();
+  const { removeUser } = useAuth();
   const [getPersonInfo, { loading }] = useLazyQuery<{
     personInfo: PersonInfoData;
   }>(GET_PERSON_INFO, {
@@ -82,36 +85,19 @@ export function usePersonInfo(): UsePersonInfoResult {
   });
 
   const loadPersonInfo = async (): Promise<PersonInfoData | null> => {
-      // Get user data from localStorage
-      const userData = localStorage.getItem('fudi_user');
-      if (!userData) {
-        toast({
-          title: 'Error',
-          description: 'User information not found. Please log in again.',
-          variant: 'destructive',
-        });
-        return null;
-      }
-
-      const user = JSON.parse(userData);
-      const nic = user.nic || user.sub;
-
-      if (!nic) {
-        toast({
-          title: 'Error',
-          description: 'NIC number not found in user data.',
-          variant: 'destructive',
-        });
-        return null;
-      }
-
       // Execute GraphQL query with NIC parameter
       const { data, error } = await getPersonInfo({
         variables: { nic },
       });
 
+      // The sign-in is over. Without a signed-in citizen, the page sends them to FUDI.
+      if (ServerError.is(error) && error.statusCode === 401) {
+        await removeUser();
+        return null;
+      }
+
       // Handle GraphQL errors
-      if (error && CombinedGraphQLErrors.is(error)) {
+      if (CombinedGraphQLErrors.is(error)) {
         console.log('GraphQL error:', error?.errors);
 
         // Check if this is a consent approval error
@@ -133,11 +119,14 @@ export function usePersonInfo(): UsePersonInfoResult {
             return await loadPersonInfo();
           }
         }
+      }
 
+      if (error) {
         toast({
           title: 'Failed to load details',
+          // Only a GraphQL error's message is meant for the citizen
           description:
-            error.message ||
+            (CombinedGraphQLErrors.is(error) && error.message) ||
             'Could not retrieve your information from the national database.',
           variant: 'destructive',
         });

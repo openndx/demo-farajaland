@@ -42,7 +42,7 @@ export default function PaymentGateway() {
         paymentDate: new Date().toISOString(),
       }
 
-      localStorage.setItem("submitted_application", JSON.stringify(completedApplication))
+      sessionStorage.setItem("submitted_application", JSON.stringify(completedApplication))
       localStorage.removeItem("pending_application")
 
       navigate("/success");

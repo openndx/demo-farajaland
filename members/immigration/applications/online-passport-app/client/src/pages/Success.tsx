@@ -16,8 +16,7 @@ export default function Success() {
   const [downloadingCredentials, setDownloadingCredentials] = useState(false)
 
   useEffect(() => {
-    // Get application data from URL params or localStorage
-    const storedData = localStorage.getItem("submitted_application")
+    const storedData = sessionStorage.getItem("submitted_application")
 
     if (storedData) {
       setApplicationData(JSON.parse(storedData))
@@ -105,7 +104,6 @@ Applicant Details:
 - Document Type: ${applicationData?.documentType || "All Countries"}
 
 Contact Information:
-- Mobile: ${applicationData?.mobileNumber || "N/A"}
 - Email: ${applicationData?.email || "N/A"}
 
 Status: SUBMITTED
@@ -197,10 +195,6 @@ Thank you for using our online service.
                   <div className="flex justify-between">
                     <span className="text-gray-600">NIC:</span>
                     <span className="font-mono">{applicationData.nic || "N/A"}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Mobile:</span>
-                    <span>{applicationData.mobileNumber || "N/A"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Email:</span>

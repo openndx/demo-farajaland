@@ -10,8 +10,7 @@
     "build": "npm run build:client && npm run build:server",
     "build:client": "cd client && npm run build",
     "build:server": "cd server && npm run build",
-    "start": "cd server && npm start",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "cd server && npm start"
   },
   "keywords": ["passport", "government", "application", "react", "vite", "express"],
   "author": "",

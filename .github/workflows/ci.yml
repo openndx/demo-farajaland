@@ -6,9 +6,9 @@ name: CI
 # Checks every pull request and every push to main: the scripts, the Compose
 # configuration, the mock data, the API gateway's configuration and routes, that
 # a citizen can sign in through FUDI, that each diagram's SVG is up to date, the
-# Identity Registry Adapter's, the Civil Registry's and the Vehicle Registry's
-# tests, and the five member images and the migrate image, which are built (not
-# pushed) from their Dockerfiles.
+# Identity Registry Adapter's, the Civil Registry's, the Vehicle Registry's and
+# the passport app's tests, and the five member images and the migrate image,
+# which are built (not pushed) from their Dockerfiles.
 on:
   pull_request:
   push:
@@ -181,6 +181,25 @@ jobs:
         run: |
           pip install --quiet -r requirements-dev.txt
           pytest
+
+  online-passport-app:
+    name: Passport app tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: members/immigration/applications/online-passport-app/server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Same Node.js as the image (node:20-alpine).
+          node-version: "20"
+
+      - name: npm test
+        run: |
+          npm ci
+          npm test
 
   images:
     name: Build ${{ matrix.image }}
